@@ -369,28 +369,49 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
         const {error}=await db.from("event_exceptions").upsert({user_id:state.user.id,event_id:occ.masterId,original_starts_at:oldStart,exception_type:"modified",replacement_starts_at:payload.starts_at,replacement_ends_at:payload.ends_at,replacement_title:payload.title,replacement_category:payload.category,replacement_timezone:payload.timezone,replacement_is_all_day:false,replacement_location_text:payload.location_text,replacement_notes:payload.notes,replacement_preparation_minutes:payload.preparation_minutes,replacement_travel_before_minutes:payload.travel_before_minutes,replacement_travel_after_minutes:payload.travel_after_minutes},{onConflict:"event_id,original_starts_at"});if(error)throw error;
       }else if(occ&&scope==="following"){
         const oldRule=occ.recurrenceRule;const selectedDate=occ.originalStartsAt.slice(0,10);const prior=new Date(selectedDate+"T12:00:00");prior.setDate(prior.getDate()-1);const priorKey=dateKey(prior);
-        const {error:ruleErr}=await db.from("event_recurrence_rules").update({ends_on:priorKey}).eq("event_id",occ.masterId).eq("user_id",state.user.id);if(ruleErr)throw ruleErr;
+        const seriesId=oldRule.rule?.series_id||occ.masterId;
+        const {error:ruleErr}=await db.from("event_recurrence_rules").update({ends_on:priorKey,rule:{...(oldRule.rule||{}),series_id:seriesId}}).eq("event_id",occ.masterId).eq("user_id",state.user.id);if(ruleErr)throw ruleErr;
         const {data:newMaster,error:insertErr}=await db.from("events").insert(payload).select("id").single();if(insertErr)throw insertErr;
-        const newRule={...oldRule,event_id:newMaster.id,user_id:state.user.id,starts_on:date,ends_on:oldRule.ends_on||null};delete newRule.id;delete newRule.created_at;delete newRule.updated_at;
+        const newRule={...oldRule,event_id:newMaster.id,user_id:state.user.id,starts_on:date,ends_on:oldRule.ends_on||null,rule:{...(oldRule.rule||{}),series_id:seriesId}};delete newRule.id;delete newRule.created_at;delete newRule.updated_at;
         const {error:newRuleErr}=await db.from("event_recurrence_rules").insert(newRule);if(newRuleErr)throw newRuleErr;
         const {error:moveErr}=await db.from("event_exceptions").update({event_id:newMaster.id}).eq("event_id",occ.masterId).gte("original_starts_at",occ.originalStartsAt).eq("user_id",state.user.id);if(moveErr)throw moveErr;
       }else if(occ&&scope==="all"){
-        const {error}=await db.from("events").update(payload).eq("id",occ.masterId).eq("user_id",state.user.id);if(error)throw error;
-        if(frequency==="none"){const {error:e1}=await db.from("event_recurrence_rules").delete().eq("event_id",occ.masterId).eq("user_id",state.user.id);if(e1)throw e1;}
-        else{const wholeSeriesRule={...recurrence,starts_on:occ.recurrenceRule.starts_on};const {error:e2}=await db.from("event_recurrence_rules").update(wholeSeriesRule).eq("event_id",occ.masterId).eq("user_id",state.user.id);if(e2)throw e2;}
-        // Al aplicar cambios a toda la serie, las excepciones anteriores no deben
-        // prevalecer sobre el evento maestro (incluida la primera aparición).
-        const {error:exceptionsErr}=await db.from("event_exceptions").delete().eq("event_id",occ.masterId).eq("user_id",state.user.id);if(exceptionsErr)throw exceptionsErr;
+        const selectedRule=occ.recurrenceRule;
+        const seriesId=selectedRule.rule?.series_id||occ.masterId;
+        if(!selectedRule.rule?.series_id){
+          const {error:tagErr}=await db.from("event_recurrence_rules").update({rule:{...(selectedRule.rule||{}),series_id:seriesId}}).eq("event_id",occ.masterId).eq("user_id",state.user.id);if(tagErr)throw tagErr;
+        }
+        const {data:seriesRules,error:seriesRulesErr}=await db.from("event_recurrence_rules").select("*").eq("user_id",state.user.id).contains("rule",{series_id:seriesId});if(seriesRulesErr)throw seriesRulesErr;
+        const rulesToUpdate=seriesRules||[];
+        if(!rulesToUpdate.some(r=>r.event_id===occ.masterId))rulesToUpdate.push({...selectedRule,rule:{...(selectedRule.rule||{}),series_id:seriesId}});
+        const seriesEventIds=[...new Set(rulesToUpdate.map(r=>r.event_id))];
+        const {data:seriesMasters,error:mastersErr}=await db.from("events").select("*").eq("user_id",state.user.id).in("id",seriesEventIds);if(mastersErr)throw mastersErr;
+        for(const master of (seriesMasters||[])){
+          const masterDate=dateKey(new Date(master.starts_at));
+          const masterPayload={...payload,starts_at:dateAtTime(masterDate,startTime).toISOString(),ends_at:dateAtTime(masterDate,endTime).toISOString()};
+          const {error:updateErr}=await db.from("events").update(masterPayload).eq("id",master.id).eq("user_id",state.user.id);if(updateErr)throw updateErr;
+        }
+        if(frequency==="none"){
+          const {error:rulesDeleteErr}=await db.from("event_recurrence_rules").delete().eq("user_id",state.user.id).in("event_id",seriesEventIds);if(rulesDeleteErr)throw rulesDeleteErr;
+        }else{
+          for(const segmentRule of rulesToUpdate){
+            const updatedRule={frequency,interval_count:interval,rule:{...(recurrence.rule||{}),series_id:seriesId},starts_on:segmentRule.starts_on,ends_on:segmentRule.ends_on,max_occurrences:segmentRule.max_occurrences};
+            const {error:updateRuleErr}=await db.from("event_recurrence_rules").update(updatedRule).eq("event_id",segmentRule.event_id).eq("user_id",state.user.id);if(updateRuleErr)throw updateRuleErr;
+          }
+        }
+        // Al modificar toda la serie, se eliminan las excepciones de todos sus tramos.
+        const {error:exceptionsErr}=await db.from("event_exceptions").delete().eq("user_id",state.user.id).in("event_id",seriesEventIds);if(exceptionsErr)throw exceptionsErr;
       }else if(isEditing){
         const {error}=await db.from("events").update(payload).eq("id",state.editingId).eq("user_id",state.user.id);if(error)throw error;
         const oldRule=state.recurrenceRules.find(r=>r.event_id===state.editingId);
         if(frequency==="none"&&oldRule){const {error:e1}=await db.from("event_recurrence_rules").delete().eq("event_id",state.editingId).eq("user_id",state.user.id);if(e1)throw e1;}
         else if(frequency!=="none"){
-          const {error:e2}=oldRule?await db.from("event_recurrence_rules").update(recurrence).eq("event_id",state.editingId).eq("user_id",state.user.id):await db.from("event_recurrence_rules").insert({...recurrence,event_id:state.editingId,user_id:state.user.id});if(e2)throw e2;
+          const taggedRecurrence={...recurrence,rule:{...(recurrence.rule||{}),series_id:oldRule?.rule?.series_id||state.editingId}};
+          const {error:e2}=oldRule?await db.from("event_recurrence_rules").update(taggedRecurrence).eq("event_id",state.editingId).eq("user_id",state.user.id):await db.from("event_recurrence_rules").insert({...taggedRecurrence,event_id:state.editingId,user_id:state.user.id});if(e2)throw e2;
         }
       }else{
         const {data:newEvent,error}=await db.from("events").insert(payload).select("id").single();if(error)throw error;
-        if(frequency!=="none"){const {error:ruleErr}=await db.from("event_recurrence_rules").insert({...recurrence,event_id:newEvent.id,user_id:state.user.id});if(ruleErr){await db.from("events").delete().eq("id",newEvent.id).eq("user_id",state.user.id);throw ruleErr;}}
+        if(frequency!=="none"){const taggedRecurrence={...recurrence,rule:{...(recurrence.rule||{}),series_id:newEvent.id}};const {error:ruleErr}=await db.from("event_recurrence_rules").insert({...taggedRecurrence,event_id:newEvent.id,user_id:state.user.id});if(ruleErr){await db.from("events").delete().eq("id",newEvent.id).eq("user_id",state.user.id);throw ruleErr;}}
       }
       state.currentDate=new Date(`${date}T12:00:00`);state.month=new Date(state.currentDate.getFullYear(),state.currentDate.getMonth(),1);
       closeModal();await loadEvents();showToast(occ?"Cambios de la serie guardados":isEditing?"Evento actualizado":"Evento guardado en la nube");
@@ -413,9 +434,12 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
           const {error:e3}=await db.from("events").delete().eq("id",occ.masterId).eq("user_id",state.user.id);if(e3)throw e3;
         }else{const {error}=await db.from("event_recurrence_rules").update({ends_on:dateKey(prior)}).eq("event_id",occ.masterId).eq("user_id",state.user.id);if(error)throw error;}
       }else if(occ&&scope==="all"){
-        const {error:e1}=await db.from("event_exceptions").delete().eq("event_id",occ.masterId).eq("user_id",state.user.id);if(e1)throw e1;
-        const {error:e2}=await db.from("event_recurrence_rules").delete().eq("event_id",occ.masterId).eq("user_id",state.user.id);if(e2)throw e2;
-        const {error:e3}=await db.from("events").delete().eq("id",occ.masterId).eq("user_id",state.user.id);if(e3)throw e3;
+        const selectedRule=occ.recurrenceRule,seriesId=selectedRule.rule?.series_id||occ.masterId;
+        const {data:seriesRules,error:seriesRulesErr}=await db.from("event_recurrence_rules").select("event_id").eq("user_id",state.user.id).contains("rule",{series_id:seriesId});if(seriesRulesErr)throw seriesRulesErr;
+        const seriesEventIds=[...new Set([occ.masterId,...(seriesRules||[]).map(r=>r.event_id)])];
+        const {error:e1}=await db.from("event_exceptions").delete().eq("user_id",state.user.id).in("event_id",seriesEventIds);if(e1)throw e1;
+        const {error:e2}=await db.from("event_recurrence_rules").delete().eq("user_id",state.user.id).in("event_id",seriesEventIds);if(e2)throw e2;
+        const {error:e3}=await db.from("events").delete().eq("user_id",state.user.id).in("id",seriesEventIds);if(e3)throw e3;
       }else{
         const {error:e1}=await db.from("event_exceptions").delete().eq("event_id",state.editingId).eq("user_id",state.user.id);if(e1)throw e1;
         const {error:e2}=await db.from("event_recurrence_rules").delete().eq("event_id",state.editingId).eq("user_id",state.user.id);if(e2)throw e2;
