@@ -61,6 +61,27 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
 .work-stat{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px}
 .work-stat small{display:block;color:var(--muted);font-size:11px;margin-bottom:6px}.work-stat strong{font-size:24px;letter-spacing:-.04em}
 .work-section{padding:20px;margin:16px 0}.work-section h2{font-size:17px;margin:0 0 8px}
+.work-page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.work-overview{margin:16px 0 20px}
+.work-accordion{display:grid;gap:10px}
+.work-accordion-item{padding:0;overflow:hidden;margin:0}
+.work-accordion-summary{list-style:none;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 14px;padding:17px 19px;cursor:pointer;position:relative}
+.work-accordion-summary::-webkit-details-marker{display:none}
+.work-accordion-summary::marker{content:""}
+.work-accordion-title{font-size:15px;font-weight:750;color:var(--ink)}
+.work-accordion-description{font-size:12px;color:var(--muted);grid-column:1;line-height:1.45}
+.work-accordion-chevron{grid-column:2;grid-row:1 / span 2;font-size:23px;color:var(--muted);transition:transform .18s ease}
+.work-accordion-item[open] .work-accordion-chevron{transform:rotate(180deg)}
+.work-accordion-item[open] .work-accordion-summary{border-bottom:1px solid var(--line);background:#fafcf9}
+.work-accordion-content{padding:17px 19px 19px}
+.work-accordion-content .work-hours-panel:first-child{margin-top:0}
+@media(max-width:680px){
+  .work-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .work-stat{padding:12px}
+  .work-stat strong{font-size:21px}
+  .work-accordion-summary{padding:15px}
+  .work-accordion-content{padding:14px}
+}
 .work-table-wrap{overflow:auto}.work-table{width:100%;border-collapse:collapse;font-size:12px;min-width:540px}
 .work-table th,.work-table td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left}
 .work-table th{color:var(--muted);font-weight:700;background:#fafbfa}
@@ -170,31 +191,72 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
   <p class="footer-note">Sincronizado con tu cuenta · Zona horaria: Europe/Madrid</p>
   </div>
   <section id="workSection" class="work-view">
-    <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:16px">
+    <div class="work-page-head">
       <div><h1>Trabajo</h1><p class="sub">Tu calendario laboral y el control de horas.</p></div>
       <button id="setupWork2026" class="btn">Preparar calendario 2026</button>
     </div>
     <div id="workNotice" class="work-notice">Todavía no has cargado tu calendario laboral. Pulsa «Preparar calendario 2026» para guardar las plantillas, las 53 semanas y los días especiales en tu cuenta.</div>
-    <section class="panel work-section">
-      <h2>Calendario laboral día por día</h2>
-      <p class="sub" style="font-size:13px;margin-bottom:12px">Consulta el horario previsto de cada jornada, tus días libres y los festivos. Selecciona un día para ver sus detalles.</p>
-      <div class="work-daily-head">
-        <div class="work-month-nav"><button id="workMonthPrev" class="work-month-btn" type="button" aria-label="Mes anterior">‹</button><strong id="workMonthTitle" class="work-month-title">Enero 2026</strong><button id="workMonthNext" class="work-month-btn" type="button" aria-label="Mes siguiente">›</button></div>
-        <span class="sub" style="font-size:12px">Año 2026</span>
-      </div>
-      <div id="workMonthSummary" class="work-month-summary"></div>
-      <div id="workHoursSummary"></div>
-      <div id="workDayTable" class="work-table-wrap"><p class="empty">Prepara primero el calendario laboral para generar las jornadas.</p></div>
-      <div id="workDayDetail" class="work-day-detail"><p>Cuando selecciones un día, aquí aparecerá su horario.</p></div>
-    </section>
-    <div class="work-grid">
+
+    <div class="work-grid work-overview">
       <div class="work-stat"><small>Contrato semanal</small><strong id="workContract">30 h</strong></div>
       <div class="work-stat"><small>Tu turno personal</small><strong id="workPersonalShift">1</strong></div>
       <div class="work-stat"><small>Semanas configuradas</small><strong id="workWeeksCount">—</strong></div>
       <div class="work-stat"><small>Saldo de horas</small><strong id="workBalance">0 h</strong></div>
     </div>
-    <section class="panel work-section"><h2>Calendario laboral 2026</h2><p class="sub" style="font-size:13px;margin-bottom:12px">Rotación semanal de la tienda y plantilla que te corresponde aplicar.</p><div id="workWeekTable" class="work-table-wrap"><p class="empty">Carga primero el calendario laboral para visualizar las semanas.</p></div></section>
-    <section class="panel work-section"><h2>Festivos y aperturas voluntarias</h2><p class="sub" style="font-size:13px;margin-bottom:12px">Los festivos de cierre no generan trabajo ordinario. Las aperturas autorizadas son voluntarias y se registrarán aparte.</p><div id="workSpecialSummary" class="empty">Aún no hay días especiales cargados.</div></section>
+
+    <div class="work-accordion" aria-label="Apartados de trabajo">
+      <details class="work-section work-accordion-item">
+        <summary class="work-accordion-summary">
+          <span class="work-accordion-title">Calendario laboral día por día</span>
+          <span class="work-accordion-description">Consulta tus jornadas, días libres y registra fichajes o aperturas voluntarias.</span>
+          <span class="work-accordion-chevron" aria-hidden="true">⌄</span>
+        </summary>
+        <div class="work-accordion-content">
+          <p class="sub" style="font-size:13px;margin-bottom:12px">Selecciona un día para consultar sus detalles, registrar las horas reales o indicar una apertura voluntaria.</p>
+          <div class="work-daily-head">
+            <div class="work-month-nav"><button id="workMonthPrev" class="work-month-btn" type="button" aria-label="Mes anterior">‹</button><strong id="workMonthTitle" class="work-month-title">Enero 2026</strong><button id="workMonthNext" class="work-month-btn" type="button" aria-label="Mes siguiente">›</button></div>
+            <span class="sub" style="font-size:12px">Año 2026</span>
+          </div>
+          <div id="workMonthSummary" class="work-month-summary"></div>
+          <div id="workDayTable" class="work-table-wrap"><p class="empty">Prepara primero el calendario laboral para generar las jornadas.</p></div>
+          <div id="workDayDetail" class="work-day-detail"><p>Cuando selecciones un día, aquí aparecerá su horario.</p></div>
+        </div>
+      </details>
+
+      <details class="work-section work-accordion-item">
+        <summary class="work-accordion-summary">
+          <span class="work-accordion-title">Resumen mensual y semanal</span>
+          <span class="work-accordion-description">Horas previstas y reales, compensaciones, pagos y saldo acumulado.</span>
+          <span class="work-accordion-chevron" aria-hidden="true">⌄</span>
+        </summary>
+        <div class="work-accordion-content">
+          <div id="workHoursSummary"></div>
+        </div>
+      </details>
+
+      <details class="work-section work-accordion-item">
+        <summary class="work-accordion-summary">
+          <span class="work-accordion-title">Rotación semanal de turnos</span>
+          <span class="work-accordion-description">Consulta las 53 semanas, el turno de tienda y tu plantilla correspondiente.</span>
+          <span class="work-accordion-chevron" aria-hidden="true">⌄</span>
+        </summary>
+        <div class="work-accordion-content">
+          <div id="workWeekTable" class="work-table-wrap"><p class="empty">Carga primero el calendario laboral para visualizar las semanas.</p></div>
+        </div>
+      </details>
+
+      <details class="work-section work-accordion-item">
+        <summary class="work-accordion-summary">
+          <span class="work-accordion-title">Festivos y aperturas voluntarias</span>
+          <span class="work-accordion-description">Días de cierre y fechas en las que puedes decidir si trabajar.</span>
+          <span class="work-accordion-chevron" aria-hidden="true">⌄</span>
+        </summary>
+        <div class="work-accordion-content">
+          <p class="sub" style="font-size:13px;margin-bottom:12px">Los festivos de cierre no generan trabajo ordinario. Las aperturas autorizadas son voluntarias y se registran aparte.</p>
+          <div id="workSpecialSummary" class="empty">Aún no hay días especiales cargados.</div>
+        </div>
+      </details>
+    </div>
     <p class="footer-note">Los datos laborales se guardan en tu cuenta y son independientes de los eventos de tu agenda.</p>
   </section>
 
