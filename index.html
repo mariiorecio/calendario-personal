@@ -197,6 +197,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
       <button id="setupWork2026" class="btn">Preparar calendario 2026</button>
     </div>
     <div id="workNotice" class="work-notice">Todavía no has cargado tu calendario laboral. Pulsa «Preparar calendario 2026» para guardar las plantillas, las 53 semanas y los días especiales en tu cuenta.</div>
+    <section class="work-section" style="margin:14px 0;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--panel)"><h2 style="margin:0 0 6px;font-size:16px">Ubicación habitual del trabajo</h2><p class="sub" style="font-size:12px;margin:0 0 12px">Se aplicará automáticamente a todos tus turnos. Puedes indicar una ubicación diferente en un día concreto.</p><div class="work-return-field"><label for="workDefaultLocationInput">Centro de trabajo</label><input id="workDefaultLocationInput" type="text" maxlength="300" placeholder="Ej. Massimo Dutti, Centro Comercial La Cañada, Marbella"></div><div class="work-save-row"><button type="button" class="work-save-btn" id="saveWorkDefaultLocation">Guardar ubicación habitual</button></div><p id="workLocationStatus" class="work-clock-help" style="margin:8px 0 0">Todavía no has configurado una ubicación habitual.</p></section>
 
     <div class="work-grid work-overview">
       <div class="work-stat"><small>Contrato semanal</small><strong id="workContract">30 h</strong></div>
@@ -387,6 +388,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
   function weekIso(n,offset){const d=new Date(2025,11,29+7*(n-1)+offset,12);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
   function workPrettyDate(s){return new Intl.DateTimeFormat("es-ES",{day:"2-digit",month:"short"}).format(new Date(s+"T12:00:00"));}
   let workDailyRecords=[];
+  let workDefaultLocation="";
   let workSpecialByDate={};
   let workWeekAssignments=[];
   let workLedgerEntries=[];
@@ -454,7 +456,9 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     }else if(record.day_status==="scheduled"&&!segments.length){
       form='<p class="work-clock-help">No hay tramos de trabajo previstos para esta jornada.</p>';
     }
-    $("workDayDetail").innerHTML="<h3>"+workEscape(title)+"</h3><p><strong>Horario previsto:</strong> "+schedule+"</p><p><strong>Duración prevista:</strong> "+workDuration(record.planned_minutes)+"</p><p>"+workEscape(explanation)+"</p>"+form;
+    const locationForm=segments.length?'<div class="work-clock-form"><strong style="font-size:13px">Ubicación de este turno</strong><p class="work-clock-help">Si lo dejas vacío, se utilizará la ubicación habitual configurada en Trabajo.</p><div class="work-return-field"><label for="workDayLocationOverride">Ubicación excepcional de este día</label><input id="workDayLocationOverride" type="text" maxlength="300" value="'+workEscape(record.work_location_override||"")+'" placeholder="'+workEscape(workDefaultLocation||"Usar ubicación habitual")+'"></div><div class="work-save-row"><button type="button" class="work-save-btn" id="saveWorkDayLocation" data-work-date="'+date+'">Guardar ubicación de este día</button></div></div>':"";
+    const effectiveLocation=record.work_location_override||workDefaultLocation;
+    $("workDayDetail").innerHTML="<h3>"+workEscape(title)+"</h3><p><strong>Horario previsto:</strong> "+schedule+"</p><p><strong>Duración prevista:</strong> "+workDuration(record.planned_minutes)+"</p>"+(segments.length?"<p><strong>Ubicación del turno:</strong> "+(effectiveLocation?workEscape(effectiveLocation):"Sin configurar")+"</p>":"")+"<p>"+workEscape(explanation)+"</p>"+locationForm+form;
   }
   async function syncWorkLedgerEntry(record,type,minutes,description){
     const found=await db.from("work_hour_ledger").select("id").eq("user_id",state.user.id).eq("related_day_record_id",record.id).eq("entry_type",type).maybeSingle();
@@ -491,6 +495,32 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
       const index=workDailyRecords.findIndex(x=>x.id===record.id);if(index>=0)workDailyRecords[index]=updated.data;
       await loadWorkDashboard();showToast(hours===null?"Registro de apertura eliminado.":"Apertura voluntaria guardada correctamente.");
     }catch(err){showToast("No se pudo guardar: "+(err.message||err));if(button){button.disabled=false;button.textContent="Guardar apertura voluntaria";}}
+  }
+  async function saveWorkDefaultLocation(){
+    const button=$("saveWorkDefaultLocation"),value=String($("workDefaultLocationInput")?.value||"").trim();
+    if(!value){showToast("Introduce la ubicación habitual del trabajo.");return;}
+    button.disabled=true;button.textContent="Guardando…";
+    try{
+      const {error}=await db.from("work_profiles").upsert({user_id:state.user.id,work_location_text:value},{onConflict:"user_id"});
+      if(error)throw error;
+      workDefaultLocation=value;
+      $("workLocationStatus").textContent="Ubicación predeterminada guardada: "+value;
+      await loadEvents();
+      if(selectedWorkDate)renderWorkDayDetail(selectedWorkDate);
+      showToast("Ubicación habitual del trabajo guardada.");
+    }catch(err){showToast("No se pudo guardar la ubicación: "+(err.message||err));}
+    finally{button.disabled=false;button.textContent="Guardar ubicación habitual";}
+  }
+  async function saveWorkDayLocation(date){
+    const button=$("saveWorkDayLocation"),value=String($("workDayLocationOverride")?.value||"").trim()||null;
+    if(button){button.disabled=true;button.textContent="Guardando…";}
+    try{
+      const {data,error}=await db.from("work_day_records").update({work_location_override:value,updated_at:new Date().toISOString()}).eq("user_id",state.user.id).eq("work_date",date).select("*").single();
+      if(error)throw error;
+      const index=workDailyRecords.findIndex(x=>x.work_date===date);if(index>=0)workDailyRecords[index]=data;
+      await loadEvents();renderWorkDayDetail(date);
+      showToast(value?"Ubicación excepcional guardada.":"Este día volverá a usar la ubicación habitual.");
+    }catch(err){showToast("No se pudo guardar la ubicación del día: "+(err.message||err));if(button){button.disabled=false;button.textContent="Guardar ubicación de este día";}}
   }
   async function saveWorkDayRecord(date){
     const record=workDailyRecords.find(x=>x.work_date===date);
@@ -628,6 +658,9 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     const profile=results[0].data,weeks=results[1].data||[],special=results[2].data||[],ledger=results[3].data||[];
     workWeekAssignments=weeks;workLedgerEntries=ledger;
     workClockThreshold=Number(profile?.clock_threshold_minutes||10);
+    workDefaultLocation=profile?.work_location_text||"";
+    if($("workDefaultLocationInput"))$("workDefaultLocationInput").value=workDefaultLocation;
+    if($("workLocationStatus"))$("workLocationStatus").textContent=workDefaultLocation?"Ubicación predeterminada: "+workDefaultLocation:"Todavía no has configurado una ubicación habitual.";
     $("workContract").textContent=profile?Math.floor(profile.weekly_contract_minutes/60)+" h":"30 h";
     $("workPersonalShift").textContent=profile?profile.personal_shift:"1";$("workWeeksCount").textContent=weeks.length||"—";
     const balance=ledger.reduce((a,x)=>a+Number(x.minutes_delta||0),0),prefix=balance>0?"+":balance<0?"−":"";
@@ -657,7 +690,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
       const check=await db.from("work_week_assignments").select("id").eq("user_id",state.user.id).eq("planning_year",2026).limit(1);
       if(check.error)throw check.error;
       if(check.data&&check.data.length){await loadWorkDashboard();showToast("El calendario laboral 2026 ya estaba cargado.");return;}
-      const p=await db.from("work_profiles").upsert({user_id:state.user.id,planning_year:2026,personal_shift:1,weekly_contract_minutes:1800,clock_threshold_minutes:10,timezone:"Europe/Madrid"},{onConflict:"user_id"});if(p.error)throw p.error;
+      const p=await db.from("work_profiles").upsert({user_id:state.user.id,planning_year:2026,personal_shift:1,weekly_contract_minutes:1800,clock_threshold_minutes:10,timezone:"Europe/Madrid",work_location_text:workDefaultLocation||null},{onConflict:"user_id"});if(p.error)throw p.error;
       const templates=Object.keys(workShiftSchedules).map(k=>({user_id:state.user.id,shift_code:k,label:workShiftSchedules[k].label,weekly_minutes:1800,schedule:workShiftSchedules[k].schedule}));
       const t=await db.from("work_shift_templates").upsert(templates,{onConflict:"user_id,shift_code"});if(t.error)throw t.error;
       const weeks=storeShiftByWeek.map((shift,i)=>({user_id:state.user.id,planning_year:2026,week_number:i+1,starts_on:weekIso(i+1,0),ends_on:weekIso(i+1,6),store_shift:String(shift),shift_variant:variantForWeek(i+1)}));
@@ -672,7 +705,8 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
   $("workMonthPrev").addEventListener("click",()=>{if(workCalendarMonth>0){workCalendarMonth--;renderWorkDailyCalendar();}});
   $("workMonthNext").addEventListener("click",()=>{if(workCalendarMonth<11){workCalendarMonth++;renderWorkDailyCalendar();}});
   $("workDayTable").addEventListener("click",e=>{const row=e.target.closest("tr[data-work-date]");if(!row)return;selectedWorkDate=row.dataset.workDate;renderWorkDailyCalendar();});
-  $("workDayDetail").addEventListener("click",e=>{const openingButton=e.target.closest("#saveOptionalOpening");if(openingButton){saveOptionalOpening(openingButton.dataset.workDate);return;}const button=e.target.closest("#saveWorkDayRecord");if(button)saveWorkDayRecord(button.dataset.workDate);});
+  $("workDayDetail").addEventListener("click",e=>{const locationButton=e.target.closest("#saveWorkDayLocation");if(locationButton){saveWorkDayLocation(locationButton.dataset.workDate);return;}const openingButton=e.target.closest("#saveOptionalOpening");if(openingButton){saveOptionalOpening(openingButton.dataset.workDate);return;}const button=e.target.closest("#saveWorkDayRecord");if(button)saveWorkDayRecord(button.dataset.workDate);});
+  $("saveWorkDefaultLocation").addEventListener("click",saveWorkDefaultLocation);
   $("setupWork2026").addEventListener("click",setupWorkCalendar2026);
 
   async function enterApp(user){
@@ -720,21 +754,23 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     if(!state.user)return;
     const range=visibleRange();
     const lastVisibleDay=new Date(range.end.getTime()-86400000);
-    const [eventsRes,rulesRes,exceptionsRes,workRes]=await Promise.all([
+    const [eventsRes,rulesRes,exceptionsRes,workRes,profileRes]=await Promise.all([
       db.from("events").select("*").eq("user_id",state.user.id).order("starts_at",{ascending:true}),
       db.from("event_recurrence_rules").select("*").eq("user_id",state.user.id),
       db.from("event_exceptions").select("*").eq("user_id",state.user.id),
-      db.from("work_day_records").select("id,work_date,day_status,planned_segments,planned_minutes").eq("user_id",state.user.id).in("day_status",["scheduled","custom"]).gte("work_date",dateKey(range.start)).lte("work_date",dateKey(lastVisibleDay)).order("work_date")
+      db.from("work_day_records").select("id,work_date,day_status,planned_segments,planned_minutes,work_location_override").eq("user_id",state.user.id).in("day_status",["scheduled","custom"]).gte("work_date",dateKey(range.start)).lte("work_date",dateKey(lastVisibleDay)).order("work_date"),
+      db.from("work_profiles").select("work_location_text").eq("user_id",state.user.id).maybeSingle()
     ]);
-    const err=eventsRes.error||rulesRes.error||exceptionsRes.error||workRes.error;
+    const err=eventsRes.error||rulesRes.error||exceptionsRes.error||workRes.error||profileRes.error;
     if(err){showToast("No se pudieron cargar los eventos: "+friendlyError(err));return;}
     state.rawEvents=eventsRes.data||[];state.recurrenceRules=rulesRes.data||[];state.exceptions=exceptionsRes.data||[];
+    workDefaultLocation=profileRes.data?.work_location_text||"";
     const personalEvents=expandEvents(state.rawEvents,state.recurrenceRules,state.exceptions,range.start,range.end);
     const workEvents=(workRes.data||[]).flatMap(record=>(record.planned_segments||[]).map((segment,index)=>{
       if(!segment||!segment[0]||!segment[1])return null;
       const starts=dateAtTime(record.work_date,segment[0]),ends=dateAtTime(record.work_date,segment[1]);
       if(!(ends>starts))return null;
-      return {id:"work-shift-"+record.id+"-"+index,occurrenceId:"work-shift-"+record.id+"-"+index,title:"Trabajo",category:"Trabajo",starts_at:starts.toISOString(),ends_at:ends.toISOString(),timezone:"Europe/Madrid",location_text:null,notes:"Horario laboral previsto",is_all_day:false,isWorkShift:true,workDate:record.work_date,workRecordId:record.id};
+      return {id:"work-shift-"+record.id+"-"+index,occurrenceId:"work-shift-"+record.id+"-"+index,title:"Trabajo",category:"Trabajo",starts_at:starts.toISOString(),ends_at:ends.toISOString(),timezone:"Europe/Madrid",location_text:record.work_location_override||workDefaultLocation||null,notes:"Horario laboral previsto",is_all_day:false,isWorkShift:true,workDate:record.work_date,workRecordId:record.id};
     })).filter(Boolean);
     state.events=[...personalEvents,...workEvents].sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
     render();
