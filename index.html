@@ -801,6 +801,18 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     const after=Number(ev.travel_after_minutes)||0;
     return {before:prep+before,after:after};
   }
+  function compatibilityAdvice(previous,next,gap,requiredGap){
+    const missing=Math.max(0,requiredGap-gap);
+    const prep=Number(next.preparation_minutes)||0;
+    const travelBefore=Number(next.travel_before_minutes)||0;
+    const travelAfter=Number(previous.travel_after_minutes)||0;
+    const missingText=durationMinutes(new Date(0).toISOString(),new Date(missing*60000).toISOString());
+    if(travelAfter>=missing&&travelAfter>0)return " Te faltan "+missingText+": necesitas salir del compromiso anterior "+missingText+" antes.";
+    if(prep>=missing&&prep>0)return " Te faltan "+missingText: "Necesitas empezar a prepararte "+missingText+" antes.";
+    if(travelBefore>=missing&&travelBefore>0)return " Te faltan "+missingText+": necesitas salir "+missingText+" antes.";
+    if(prep+travelBefore>0)return " Te faltan "+missingText+": necesitas adelantar la preparación y la salida "+missingText+".";
+    return " Te faltan "+missingText+" de margen.";
+  }
   function analyzeCompatibility(){
     const events=[...state.events].filter(ev=>!ev.is_all_day).sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
     const conflicts=[];
@@ -814,7 +826,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
           conflicts.push({level:"incompatible",a,b,detail:"Los horarios se solapan "+durationMinutes(new Date(Math.max(aStart,bStart)).toISOString(),new Date(Math.min(aEnd,bEnd)).toISOString())+"."});
         }else{
           const gap=Math.round((bStart-aEnd)/60000);
-          if(requiredGap>0&&gap<requiredGap)conflicts.push({level:"adjusted",a,b,detail:"Hay "+durationMinutes(aEnd,bStart)+" entre ambos, pero los márgenes indicados requieren "+durationMinutes(new Date(0).toISOString(),new Date(requiredGap*60000).toISOString())+"."});
+          if(requiredGap>0&&gap<requiredGap)conflicts.push({level:"adjusted",a,b,detail:"Hay "+durationMinutes(aEnd,bStart)+" entre ambos, pero los márgenes indicados requieren "+durationMinutes(new Date(0).toISOString(),new Date(requiredGap*60000).toISOString())+"."+compatibilityAdvice(a,b,gap,requiredGap)});
         }
       }
     }
