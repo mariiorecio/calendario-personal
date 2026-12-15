@@ -369,7 +369,8 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     let explanation="Jornada prevista según la plantilla semanal.";
     if(record.day_status==="day_off")explanation="Día libre según tu plantilla de turnos.";
     if(record.day_status==="holiday")explanation=(special?.label||"Festivo")+". Las horas que coincidían con tu jornada prevista se consideran cumplidas y no tienes que recuperarlas.";
-    if(record.day_status==="optional_opening")explanation=(special?.label||"Apertura voluntaria")+". No hay horario asignado: el registro de esa jornada y su compensación se añadirá en la siguiente fase.";
+    if(record.day_status==="optional_opening")explanation=(special?.label||"Apertura voluntaria")+". Es voluntaria: registra aquí si trabajaste, cuántas horas y la modalidad de compensación.";
+    const optionalEntry=workLedgerEntries.find(x=>x.related_day_record_id===record.id&&x.entry_type==="optional_opening");
     const actual=record.actual_segments||[];
     const actualRows=segments.map((p,i)=>{
       const a=actual[i]||[];
@@ -380,9 +381,14 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     let form="";
     if(record.day_status==="scheduled"&&segments.length){
       form='<div class="work-clock-form"><strong style="font-size:13px">Registro de horas reales</strong><p class="work-clock-help">Introduce la entrada y salida reales de cada tramo. Solo sumaremos los minutos de entrada anticipada o salida posterior cuando el desfase sea de '+workClockThreshold+' minutos o más. Los retrasos o las salidas anticipadas no se descuentan automáticamente.</p>'+actualRows+'<div class="work-return-field"><label for="workCompanyReturned">Tiempo que la empresa te mandó a casa antes (minutos)</label><input id="workCompanyReturned" type="number" min="0" max="'+Math.max(0,record.planned_minutes)+'" step="1" value="'+returned+'"></div><p class="work-clock-help">Este dato sí resta del saldo de horas. Por ejemplo, 120 minutos equivalen a −2 horas. No lo rellenes si no ha ocurrido.</p><div class="work-clock-result">Fichaje guardado: <strong>'+savedActual+'</strong><br>Minutos adicionales que cuentan: <strong>+'+bonus+' min</strong><br>Horas devueltas por la empresa: <strong>−'+returned+' min</strong></div><div class="work-save-row"><button type="button" class="work-save-btn" id="saveWorkDayRecord" data-work-date="'+date+'">Guardar registro del día</button></div></div>';
+    }else if(record.day_status==="optional_opening"){
+      const hours=record.actual_minutes===null||record.actual_minutes===undefined?"":String(record.actual_minutes/60);
+      const mode=optionalEntry?.compensation_mode||"double_pay";
+      const modeLabels={double_pay:"Pago doble",half_pay_hours_back:"Pago + devolución de horas",double_time_back:"Devolución doble de horas"};
+      const calc=optionalEntry?'<div class="work-clock-result">Registro guardado: <strong>'+workDuration(record.actual_minutes)+'</strong><br>Compensación: <strong>'+modeLabels[mode]+'</strong><br>Importe: <strong>'+Number(optionalEntry.amount_eur||0).toFixed(2).replace(".",",")+' €</strong><br>Movimiento del saldo: <strong>'+(Number(optionalEntry.minutes_delta)>0?"+":"")+workDuration(Number(optionalEntry.minutes_delta||0))+'</strong></div>':'<p class="work-clock-help">Todavía no has registrado trabajo en esta apertura.</p>';
+      form='<div class="work-clock-form"><strong style="font-size:13px">Registro de apertura voluntaria</strong><p class="work-clock-help">Solo registra este día si finalmente decides trabajar. Las jornadas permitidas son de 4, 6 u 8 horas.</p><div class="work-return-field"><label for="optionalOpeningHours">Horas trabajadas</label><select id="optionalOpeningHours"><option value="">No trabajé / borrar registro</option><option value="4" '+(hours==="4"?"selected":"") +'>4 horas</option><option value="6" '+(hours==="6"?"selected":"") +'>6 horas</option><option value="8" '+(hours==="8"?"selected":"") +'>8 horas</option></select></div><div class="work-return-field"><label for="optionalOpeningMode">Modalidad de compensación</label><select id="optionalOpeningMode"><option value="double_pay" '+(mode==="double_pay"?"selected":"") +'>Pago doble</option><option value="half_pay_hours_back" '+(mode==="half_pay_hours_back"?"selected":"") +'>Pago + devolución de horas</option><option value="double_time_back" '+(mode==="double_time_back"?"selected":"") +'>Devolución doble de horas</option></select></div>'+calc+'<div class="work-save-row"><button type="button" class="work-save-btn" id="saveOptionalOpening" data-work-date="'+date+'">Guardar apertura voluntaria</button></div></div>';
     }else if(record.day_status==="scheduled"&&!segments.length){
-      form='<p class="work-clock-help">No hay tramos de trabajo previstos para esta jornada.</p>';
-    }
+      form='<p class="work-clock-help">No hay tramos de trabajo previstos para esta jornada.</p>'
     $("workDayDetail").innerHTML="<h3>"+workEscape(title)+"</h3><p><strong>Horario previsto:</strong> "+schedule+"</p><p><strong>Duración prevista:</strong> "+workDuration(record.planned_minutes)+"</p><p>"+workEscape(explanation)+"</p>"+form;
   }
   async function syncWorkLedgerEntry(record,type,minutes,description){
@@ -395,6 +401,31 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     const payload={user_id:state.user.id,entry_date:record.work_date,minutes_delta:minutes,entry_type:type,description,related_day_record_id:record.id};
     const result=found.data?await db.from("work_hour_ledger").update(payload).eq("user_id",state.user.id).eq("id",found.data.id):await db.from("work_hour_ledger").insert(payload);
     if(result.error)throw result.error;
+  }
+  async function syncOptionalOpeningEntry(record,hours,mode){
+    const found=await db.from("work_hour_ledger").select("id").eq("user_id",state.user.id).eq("related_day_record_id",record.id).eq("entry_type","optional_opening").maybeSingle();
+    if(found.error)throw found.error;
+    if(hours===null){if(found.data){const del=await db.from("work_hour_ledger").delete().eq("user_id",state.user.id).eq("id",found.data.id);if(del.error)throw del.error;}return;}
+    const minutes=hours*60,amount=mode==="double_pay"?minutes*24.5/60:mode==="half_pay_hours_back"?minutes*12.25/60:0;
+    const balanceMinutes=mode==="double_pay"?0:mode==="half_pay_hours_back"?minutes:minutes*2;
+    const modeLabel=mode==="double_pay"?"Pago doble":mode==="half_pay_hours_back"?"Pago + devolución de horas":"Devolución doble de horas";
+    const payload={user_id:state.user.id,entry_date:record.work_date,minutes_delta:balanceMinutes,entry_type:"optional_opening",description:"Apertura voluntaria · "+hours+" h · "+modeLabel,amount_eur:Number(amount.toFixed(2)),compensation_mode:mode,related_day_record_id:record.id};
+    const result=found.data?await db.from("work_hour_ledger").update(payload).eq("user_id",state.user.id).eq("id",found.data.id):await db.from("work_hour_ledger").insert(payload);
+    if(result.error)throw result.error;
+  }
+  async function saveOptionalOpening(date){
+    const record=workDailyRecords.find(x=>x.work_date===date);if(!record||record.day_status!=="optional_opening")return;
+    const button=$("saveOptionalOpening");if(button){button.disabled=true;button.textContent="Guardando…";}
+    try{
+      const raw=$("optionalOpeningHours")?.value||"",mode=$("optionalOpeningMode")?.value||"double_pay",hours=raw===""?null:Number(raw);
+      if(hours!==null&&![4,6,8].includes(hours))throw new Error("Selecciona 4, 6 u 8 horas.");
+      if(!["double_pay","half_pay_hours_back","double_time_back"].includes(mode))throw new Error("Selecciona una modalidad válida.");
+      const updated=await db.from("work_day_records").update({actual_minutes:hours===null?null:hours*60,actual_segments:[],clock_in_at:null,clock_out_at:null,clock_bonus_minutes:0,company_returned_minutes:0,updated_at:new Date().toISOString()}).eq("user_id",state.user.id).eq("id",record.id).select("*").single();
+      if(updated.error)throw updated.error;
+      await syncOptionalOpeningEntry(updated.data,hours,mode);
+      const index=workDailyRecords.findIndex(x=>x.id===record.id);if(index>=0)workDailyRecords[index]=updated.data;
+      await loadWorkDashboard();showToast(hours===null?"Registro de apertura eliminado.":"Apertura voluntaria guardada correctamente.");
+    }catch(err){showToast("No se pudo guardar: "+(err.message||err));if(button){button.disabled=false;button.textContent="Guardar apertura voluntaria";}}
   }
   async function saveWorkDayRecord(date){
     const record=workDailyRecords.find(x=>x.work_date===date);
@@ -456,6 +487,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
       '<div class="work-hours-card"><small>Fichajes registrados</small><strong>'+actualRecords.length+' / '+scheduled+'</strong></div>'+
       '<div class="work-hours-card"><small>Minutos adicionales</small><strong class="work-positive">+'+workDuration(bonus)+'</strong></div>'+
       '<div class="work-hours-card"><small>Horas devueltas por empresa</small><strong class="work-negative">−'+workDuration(returned)+'</strong></div>'+
+      '<div class="work-hours-card"><small>Pago de aperturas voluntarias</small><strong>'+entries.filter(x=>x.entry_type==="optional_opening").reduce((sum,x)=>sum+Number(x.amount_eur||0),0).toFixed(2).replace(".",",")+' €</strong></div>'+
       '<div class="work-hours-card"><small>Movimiento del periodo</small><strong class="'+(movement>=0?"work-positive":"work-negative")+'">'+(movement>0?"+":movement<0?"−":"")+workDuration(Math.abs(movement))+'</strong></div>'+
       (showBalance?'<div class="work-hours-card"><small>Saldo acumulado al cierre</small><strong class="'+(balance>=0?"work-positive":"work-negative")+'">'+(balance>0?"+":balance<0?"−":"")+workDuration(Math.abs(balance))+'</strong></div>':"")+
       '</div><p class="work-hours-note">Las horas previstas incluyen los festivos de cierre que cuentan como jornada cumplida. Las horas reales solo suman los días en los que has guardado un fichaje; el contador indica cuántas jornadas ordinarias tienen registro.</p></div>';
@@ -466,7 +498,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     const monthEntries=workLedgerEntries.filter(x=>x.entry_date>=first&&x.entry_date<=last);
     let html=workRenderHoursPanel("Resumen del mes",monthRows,monthEntries,last,true);
     const weeks=workWeekAssignments.filter(w=>w.starts_on<=last&&w.ends_on>=first);
-    html+='<div class="work-hours-panel"><h3>Resumen por semanas</h3><div class="work-table-wrap"><table class="work-week-table"><thead><tr><th>Semana</th><th>Fechas</th><th>Previstas</th><th>Reales</th><th>Fichajes</th><th>Adicionales</th><th>Devueltas</th><th>Saldo acumulado</th></tr></thead><tbody>';
+    html+='<div class="work-hours-panel"><h3>Resumen por semanas</h3><div class="work-table-wrap"><table class="work-week-table"><thead><tr><th>Semana</th><th>Fechas</th><th>Previstas</th><th>Reales</th><th>Fichajes</th><th>Adicionales</th><th>Devueltas</th><th>Comp. aperturas</th><th>Pago aperturas</th><th>Saldo acumulado</th></tr></thead><tbody>';
     html+=weeks.map(w=>{
       const records=workDailyRecords.filter(x=>x.work_date>=w.starts_on&&x.work_date<=w.ends_on);
       const entries=workLedgerEntries.filter(x=>x.entry_date>=w.starts_on&&x.entry_date<=w.ends_on);
@@ -475,9 +507,12 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
       const actual=logged.reduce((sum,x)=>sum+Number(x.actual_minutes||0),0);
       const bonus=workLedgerTotal(entries,"clock_bonus");
       const returned=Math.abs(workLedgerTotal(entries,"company_returned_hours"));
+      const openingEntries=entries.filter(x=>x.entry_type==="optional_opening");
+      const openingMinutes=openingEntries.reduce((sum,x)=>sum+Number(x.minutes_delta||0),0);
+      const openingPayment=openingEntries.reduce((sum,x)=>sum+Number(x.amount_eur||0),0);
       const balance=workBalanceAt(w.ends_on);
       const balanceClass=balance>=0?"work-positive":"work-negative";
-      return '<tr><td>Semana '+w.week_number+'</td><td>'+workPrettyDate(w.starts_on)+' – '+workPrettyDate(w.ends_on)+'</td><td>'+workDuration(planned)+'</td><td>'+workDuration(actual)+'</td><td>'+logged.length+'/'+records.filter(x=>x.day_status==="scheduled").length+'</td><td class="work-positive">+'+workDuration(bonus)+'</td><td class="work-negative">−'+workDuration(returned)+'</td><td class="'+balanceClass+'">'+(balance>0?"+":balance<0?"−":"")+workDuration(Math.abs(balance))+'</td></tr>';
+      return '<tr><td>Semana '+w.week_number+'</td><td>'+workPrettyDate(w.starts_on)+' – '+workPrettyDate(w.ends_on)+'</td><td>'+workDuration(planned)+'</td><td>'+workDuration(actual)+'</td><td>'+logged.length+'/'+records.filter(x=>x.day_status==="scheduled").length+'</td><td class="work-positive">+'+workDuration(bonus)+'</td><td class="work-negative">−'+workDuration(returned)+'</td><td>'+(openingMinutes>0?"+":"")+workDuration(openingMinutes)+'</td><td>'+openingPayment.toFixed(2).replace(".",",")+' €</td><td class="'+balanceClass+'">'+(balance>0?"+":balance<0?"−":"")+workDuration(Math.abs(balance))+'</td></tr>';
     }).join("");
     html+='</tbody></table></div><p class="work-hours-note">Las semanas siguen el calendario laboral de la empresa, de lunes a domingo. Si una semana cruza dos meses, sus cifras semanales incluyen los siete días.</p></div>';
     $("workHoursSummary").innerHTML=html;
@@ -521,7 +556,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
       db.from("work_profiles").select("*").eq("user_id",state.user.id).maybeSingle(),
       db.from("work_week_assignments").select("*").eq("user_id",state.user.id).eq("planning_year",2026).order("week_number"),
       db.from("work_special_days").select("*").eq("user_id",state.user.id).gte("day_date","2026-01-01").lte("day_date","2026-12-31").order("day_date"),
-      db.from("work_hour_ledger").select("entry_date,minutes_delta,entry_type,description").eq("user_id",state.user.id).order("entry_date"),
+      db.from("work_hour_ledger").select("id,entry_date,minutes_delta,entry_type,description,amount_eur,compensation_mode,related_day_record_id").eq("user_id",state.user.id).order("entry_date"),
       db.from("work_day_records").select("*").eq("user_id",state.user.id).gte("work_date","2026-01-01").lte("work_date","2026-12-31").order("work_date")
     ]);
     const err=results.find(x=>x.error);if(err){$("workNotice").textContent="No se han podido cargar los datos laborales: "+err.error.message;return;}
@@ -572,7 +607,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
   $("workMonthPrev").addEventListener("click",()=>{if(workCalendarMonth>0){workCalendarMonth--;renderWorkDailyCalendar();}});
   $("workMonthNext").addEventListener("click",()=>{if(workCalendarMonth<11){workCalendarMonth++;renderWorkDailyCalendar();}});
   $("workDayTable").addEventListener("click",e=>{const row=e.target.closest("tr[data-work-date]");if(!row)return;selectedWorkDate=row.dataset.workDate;renderWorkDailyCalendar();});
-  $("workDayDetail").addEventListener("click",e=>{const button=e.target.closest("#saveWorkDayRecord");if(button)saveWorkDayRecord(button.dataset.workDate);});
+  $("workDayDetail").addEventListener("click",e=>{const openingButton=e.target.closest("#saveOptionalOpening");if(openingButton){saveOptionalOpening(openingButton.dataset.workDate);return;}const button=e.target.closest("#saveWorkDayRecord");if(button)saveWorkDayRecord(button.dataset.workDate);});
   $("setupWork2026").addEventListener("click",setupWorkCalendar2026);
 
   async function enterApp(user){
