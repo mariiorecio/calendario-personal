@@ -808,7 +808,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     const travelAfter=Number(previous.travel_after_minutes)||0;
     const missingText=durationMinutes(new Date(0).toISOString(),new Date(missing*60000).toISOString());
     if(travelAfter>=missing&&travelAfter>0)return " Te faltan "+missingText+": necesitas salir del compromiso anterior "+missingText+" antes.";
-    if(prep>=missing&&prep>0)return " Te faltan "+missingText: "Necesitas empezar a prepararte "+missingText+" antes.";
+    if(prep>=missing&&prep>0)return " Te faltan "+missingText+": necesitas empezar a prepararte "+missingText+" antes.";
     if(travelBefore>=missing&&travelBefore>0)return " Te faltan "+missingText+": necesitas salir "+missingText+" antes.";
     if(prep+travelBefore>0)return " Te faltan "+missingText+": necesitas adelantar la preparación y la salida "+missingText+".";
     return " Te faltan "+missingText+" de margen.";
