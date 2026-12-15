@@ -67,6 +67,28 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
 .work-pill{display:inline-block;padding:4px 8px;border-radius:20px;background:#edf3ee;color:#365b43;font-size:11px;font-weight:700}
 .work-pill.optional{background:#fff2df;color:#8a5a20}.work-pill.closed{background:#f2eeee;color:#865454}
 .work-notice{padding:13px 15px;border-radius:13px;background:#f2f6f2;color:#53645a;font-size:13px;margin:12px 0}
+
+.work-daily-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 0}
+.work-month-nav{display:flex;align-items:center;gap:10px}
+.work-month-title{font-size:18px;font-weight:750;text-transform:capitalize;min-width:150px}
+.work-month-btn{width:34px;height:34px;border:1px solid var(--line);border-radius:10px;background:#fff;color:#435148;font-size:18px}
+.work-month-summary{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.work-summary-chip{background:#f3f6f3;border-radius:10px;padding:8px 11px;font-size:12px;color:#53645a}
+.work-day-table{width:100%;border-collapse:collapse;font-size:12px;min-width:520px}
+.work-day-table th,.work-day-table td{padding:10px 11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+.work-day-table th{color:var(--muted);font-weight:700;background:#fafbfa;position:sticky;top:0}
+.work-day-table tbody tr{cursor:pointer}
+.work-day-table tbody tr:hover{background:#f7faf7}
+.work-day-table tbody tr.selected{background:#edf5ef}
+.work-day-status{display:inline-block;padding:4px 8px;border-radius:20px;background:#edf3ee;color:#365b43;font-size:10px;font-weight:700;white-space:nowrap}
+.work-day-status.rest{background:#f1f3f1;color:#66736b}
+.work-day-status.holiday{background:#f2eeee;color:#865454}
+.work-day-status.optional{background:#fff2df;color:#8a5a20}
+.work-day-detail{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:13px;background:#fbfcfb}
+.work-day-detail h3{margin:0 0 7px;font-size:15px}
+.work-day-detail p{margin:5px 0;color:#657169;font-size:12px}
+@media(max-width:560px){.work-day-table th,.work-day-table td{padding:9px 7px;font-size:11px}.work-month-title{font-size:16px;min-width:130px}}
+
 @media(max-width:850px){.work-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.work-tabs{width:100%}.work-tab{flex:1;padding:9px 10px}.work-grid{gap:8px}.work-stat{padding:12px}.work-stat strong{font-size:21px}.work-section{padding:14px}}
 </style>
@@ -127,6 +149,17 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
       <button id="setupWork2026" class="btn">Preparar calendario 2026</button>
     </div>
     <div id="workNotice" class="work-notice">Todavía no has cargado tu calendario laboral. Pulsa «Preparar calendario 2026» para guardar las plantillas, las 53 semanas y los días especiales en tu cuenta.</div>
+    <section class="panel work-section">
+      <h2>Calendario laboral día por día</h2>
+      <p class="sub" style="font-size:13px;margin-bottom:12px">Consulta el horario previsto de cada jornada, tus días libres y los festivos. Selecciona un día para ver sus detalles.</p>
+      <div class="work-daily-head">
+        <div class="work-month-nav"><button id="workMonthPrev" class="work-month-btn" type="button" aria-label="Mes anterior">‹</button><strong id="workMonthTitle" class="work-month-title">Enero 2026</strong><button id="workMonthNext" class="work-month-btn" type="button" aria-label="Mes siguiente">›</button></div>
+        <span class="sub" style="font-size:12px">Año 2026</span>
+      </div>
+      <div id="workMonthSummary" class="work-month-summary"></div>
+      <div id="workDayTable" class="work-table-wrap"><p class="empty">Prepara primero el calendario laboral para generar las jornadas.</p></div>
+      <div id="workDayDetail" class="work-day-detail"><p>Cuando selecciones un día, aquí aparecerá su horario.</p></div>
+    </section>
     <div class="work-grid">
       <div class="work-stat"><small>Contrato semanal</small><strong id="workContract">30 h</strong></div>
       <div class="work-stat"><small>Tu turno personal</small><strong id="workPersonalShift">1</strong></div>
@@ -262,13 +295,92 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
   ].map(x=>{const a=x.split("|");return {day_date:a[0],day_type:a[1],label:a[2],store_closed:a[3]==="1"};});
   function weekIso(n,offset){const d=new Date(2025,11,29+7*(n-1)+offset,12);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
   function workPrettyDate(s){return new Intl.DateTimeFormat("es-ES",{day:"2-digit",month:"short"}).format(new Date(s+"T12:00:00"));}
+  let workDailyRecords=[];
+  let workSpecialByDate={};
+  let workCalendarMonth=(new Date().getFullYear()===2026?new Date().getMonth():0);
+  let selectedWorkDate=null;
+  function workDateKey(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+  function workMinutesOf(segments){return (segments||[]).reduce((sum,p)=>sum+Math.max(0,timeToMinutes(p[1])-timeToMinutes(p[0])),0);}
+  function workEscape(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+  function workDuration(minutes){const n=Number(minutes||0);return Math.floor(n/60)+" h "+String(n%60).padStart(2,"0")+" min";}
+  async function ensureWorkDayRecords(weeks,special,existing){
+    const have=new Set((existing||[]).map(x=>x.work_date));
+    const specialMap=Object.fromEntries((special||[]).map(x=>[x.day_date,x]));
+    const rows=[];
+    weeks.forEach(w=>{
+      const code=w.store_shift==="5"?(w.shift_variant||variantForWeek(w.week_number)):w.store_shift;
+      const schedule=workShiftSchedules[code]?.schedule||{};
+      const start=new Date(w.starts_on+"T12:00:00");
+      for(let offset=0;offset<7;offset++){
+        const d=new Date(start);d.setDate(start.getDate()+offset);
+        const date=workDateKey(d);
+        if(!date.startsWith("2026-")||have.has(date))continue;
+        const key=["sun","mon","tue","wed","thu","fri","sat"][d.getDay()];
+        const segments=schedule[key]||[];
+        const specialDay=specialMap[date];
+        const status=specialDay?(specialDay.store_closed?"holiday":"optional_opening"):(segments.length?"scheduled":"day_off");
+        rows.push({user_id:state.user.id,work_date:date,planned_segments:segments,actual_segments:[],planned_minutes:workMinutesOf(segments),actual_minutes:null,clock_bonus_minutes:0,day_status:status,notes:null});
+      }
+    });
+    for(let i=0;i<rows.length;i+=100){
+      const {error}=await db.from("work_day_records").upsert(rows.slice(i,i+100),{onConflict:"user_id,work_date",ignoreDuplicates:true});
+      if(error)throw error;
+    }
+  }
+  function renderWorkDayDetail(date){
+    const record=workDailyRecords.find(x=>x.work_date===date);
+    if(!record){$("workDayDetail").innerHTML="<p>No hay información guardada para este día.</p>";return;}
+    const special=workSpecialByDate[date];
+    const d=new Date(date+"T12:00:00");
+    const title=new Intl.DateTimeFormat("es-ES",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(d);
+    const segments=record.planned_segments||[];
+    const schedule=segments.length?segments.map(p=>workEscape(p[0])+"–"+workEscape(p[1])).join(" · "):"Sin horario ordinario";
+    let explanation="Jornada prevista según la plantilla semanal.";
+    if(record.day_status==="day_off")explanation="Día libre según tu plantilla de turnos.";
+    if(record.day_status==="holiday")explanation=(special?.label||"Festivo")+". Las horas que coincidían con tu jornada prevista se consideran cumplidas y no tienes que recuperarlas.";
+    if(record.day_status==="optional_opening")explanation=(special?.label||"Apertura voluntaria")+". No hay horario asignado: si decides trabajar, lo registraremos aparte.";
+    $("workDayDetail").innerHTML="<h3>"+workEscape(title)+"</h3><p><strong>Horario previsto:</strong> "+schedule+"</p><p><strong>Duración prevista:</strong> "+workDuration(record.planned_minutes)+"</p><p>"+workEscape(explanation)+"</p>";
+  }
+  function renderWorkDailyCalendar(){
+    if(!workDailyRecords.length){$("workDayTable").innerHTML='<p class="empty">No hay jornadas generadas todavía.</p>';return;}
+    const year=2026,month=workCalendarMonth;
+    const monthStart=String(month+1).padStart(2,"0");
+    const rows=workDailyRecords.filter(x=>x.work_date.startsWith(year+"-"+monthStart+"-")).sort((a,b)=>a.work_date.localeCompare(b.work_date));
+    const monthDate=new Date(year,month,1);
+    $("workMonthTitle").textContent=new Intl.DateTimeFormat("es-ES",{month:"long",year:"numeric"}).format(monthDate);
+    $("workMonthPrev").disabled=month===0;$("workMonthNext").disabled=month===11;
+    $("workMonthPrev").style.opacity=month===0?".35":"1";$("workMonthNext").style.opacity=month===11?".35":"1";
+    const minutes=rows.reduce((sum,x)=>sum+Number(x.planned_minutes||0),0);
+    const workDays=rows.filter(x=>x.day_status==="scheduled").length;
+    const holidays=rows.filter(x=>x.day_status==="holiday").length;
+    const rest=rows.filter(x=>x.day_status==="day_off").length;
+    const optional=rows.filter(x=>x.day_status==="optional_opening").length;
+    $("workMonthSummary").innerHTML='<span class="work-summary-chip"><strong>'+workDuration(minutes)+'</strong> horas previstas / festivos computados</span><span class="work-summary-chip">'+workDays+' jornadas ordinarias</span><span class="work-summary-chip">'+rest+' días libres</span><span class="work-summary-chip">'+holidays+' festivos</span><span class="work-summary-chip">'+optional+' aperturas voluntarias</span>';
+    const body=rows.map(r=>{
+      const date=new Date(r.work_date+"T12:00:00");
+      const weekday=new Intl.DateTimeFormat("es-ES",{weekday:"short"}).format(date);
+      const day=String(date.getDate()).padStart(2,"0");
+      const segments=r.planned_segments||[];
+      const schedule=segments.length?segments.map(p=>p[0]+"–"+p[1]).join(" / "):"—";
+      let status="Jornada";let cls="";
+      if(r.day_status==="day_off"){status="Día libre";cls="rest";}
+      if(r.day_status==="holiday"){status="Festivo · cerrado";cls="holiday";}
+      if(r.day_status==="optional_opening"){status="Apertura voluntaria";cls="optional";}
+      return '<tr data-work-date="'+r.work_date+'" class="'+(selectedWorkDate===r.work_date?"selected":"")+'"><td>'+day+'</td><td style="text-transform:capitalize">'+weekday+'</td><td>'+workEscape(schedule)+'</td><td><span class="work-day-status '+cls+'">'+status+'</span></td></tr>';
+    }).join("");
+    $("workDayTable").innerHTML='<table class="work-day-table"><thead><tr><th>Día</th><th>Semana</th><th>Horario previsto</th><th>Tipo de día</th></tr></thead><tbody>'+body+'</tbody></table>';
+    if(!selectedWorkDate||!rows.some(x=>x.work_date===selectedWorkDate))selectedWorkDate=rows[0]?.work_date||null;
+    if(selectedWorkDate)renderWorkDayDetail(selectedWorkDate);
+    $("workDayTable").querySelectorAll("tr[data-work-date]").forEach(tr=>tr.classList.toggle("selected",tr.dataset.workDate===selectedWorkDate));
+  }
   async function loadWorkDashboard(){
     if(!state.user)return;
     const results=await Promise.all([
       db.from("work_profiles").select("*").eq("user_id",state.user.id).maybeSingle(),
       db.from("work_week_assignments").select("*").eq("user_id",state.user.id).eq("planning_year",2026).order("week_number"),
       db.from("work_special_days").select("*").eq("user_id",state.user.id).gte("day_date","2026-01-01").lte("day_date","2026-12-31").order("day_date"),
-      db.from("work_hour_ledger").select("minutes_delta").eq("user_id",state.user.id)
+      db.from("work_hour_ledger").select("minutes_delta").eq("user_id",state.user.id),
+      db.from("work_day_records").select("*").eq("user_id",state.user.id).gte("work_date","2026-01-01").lte("work_date","2026-12-31").order("work_date")
     ]);
     const err=results.find(x=>x.error);if(err){$("workNotice").textContent="No se han podido cargar los datos laborales: "+err.error.message;return;}
     const profile=results[0].data,weeks=results[1].data||[],special=results[2].data||[],ledger=results[3].data||[];
@@ -283,8 +395,14 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
         const updateError=updates.find(x=>x.error);if(updateError)throw updateError.error;
         variantUpdates.forEach(w=>w.shift_variant=variantForWeek(w.week_number));
       }
-      $("workNotice").textContent="Calendario 2026 cargado: "+weeks.length+" semanas y "+special.length+" días especiales. Las variantes 5A y 5B están asignadas según el ciclo de rebajas.";
+      await ensureWorkDayRecords(weeks,special,results[4].data||[]);
+      const dayRes=await db.from("work_day_records").select("*").eq("user_id",state.user.id).gte("work_date","2026-01-01").lte("work_date","2026-12-31").order("work_date");
+      if(dayRes.error)throw dayRes.error;
+      workDailyRecords=dayRes.data||[];
+      workSpecialByDate=Object.fromEntries(special.map(x=>[x.day_date,x]));
+      $("workNotice").textContent="Calendario 2026 cargado: "+weeks.length+" semanas y "+special.length+" días especiales. Las jornadas diarias ya están preparadas.";
       $("workWeekTable").innerHTML='<table class="work-table"><thead><tr><th>Semana</th><th>Fechas</th><th>Turno tienda</th><th>Tu plantilla</th></tr></thead><tbody>'+weeks.map(w=>'<tr><td>Semana '+w.week_number+'</td><td>'+workPrettyDate(w.starts_on)+' – '+workPrettyDate(w.ends_on)+'</td><td><span class="work-pill">Turno '+w.store_shift+'</span></td><td>'+(w.store_shift==="5"?(w.shift_variant||"Variante pendiente"):"Turno "+w.store_shift)+'</td></tr>').join("")+'</tbody></table>';
+      renderWorkDailyCalendar();
     }
     const closed=special.filter(x=>x.store_closed).length,optional=special.length-closed;
     $("workSpecialSummary").innerHTML=special.length?'<span class="work-pill closed">'+closed+' festivos/cierres</span> &nbsp; <span class="work-pill optional">'+optional+' aperturas voluntarias</span>':"Aún no hay días especiales cargados.";
@@ -307,6 +425,9 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
   }
   $("agendaTab").addEventListener("click",()=>{$("agendaTab").classList.add("active");$("workTab").classList.remove("active");$("agendaSection").classList.add("active");$("workSection").classList.remove("active");});
   $("workTab").addEventListener("click",()=>{$("workTab").classList.add("active");$("agendaTab").classList.remove("active");$("workSection").classList.add("active");$("agendaSection").classList.remove("active");loadWorkDashboard();});
+  $("workMonthPrev").addEventListener("click",()=>{if(workCalendarMonth>0){workCalendarMonth--;renderWorkDailyCalendar();}});
+  $("workMonthNext").addEventListener("click",()=>{if(workCalendarMonth<11){workCalendarMonth++;renderWorkDailyCalendar();}});
+  $("workDayTable").addEventListener("click",e=>{const row=e.target.closest("tr[data-work-date]");if(!row)return;selectedWorkDate=row.dataset.workDate;renderWorkDailyCalendar();});
   $("setupWork2026").addEventListener("click",setupWorkCalendar2026);
 
   async function enterApp(user){
