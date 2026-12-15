@@ -244,6 +244,8 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     "5B":{label:"Turno 5B",weekly_minutes:1800,schedule:{mon:[["07:00","14:00"]],tue:[],wed:[["16:00","22:00"]],thu:[["16:00","22:00"]],fri:[["10:00","15:00"]],sat:[["16:00","22:00"]],sun:[]}}
   };
   const storeShiftByWeek=[5,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,5,1,2,3,4,1,2,5,3,4,1,2,3,4,1,2,3,4,1,2,3,4,5,1,2,3,4,5];
+  const shiftVariantByWeek={1:"5A",26:"5B",33:"5A",48:"5B",53:"5A"};
+  function variantForWeek(weekNumber){return shiftVariantByWeek[weekNumber]||null;}
   const specialRows=[
   "2026-01-01|public_holiday|Festivo|1","2026-01-04|optional_junta_opening|Apertura autorizada · Junta|0","2026-01-06|public_holiday|Festivo|1","2026-01-11|optional_junta_opening|Apertura autorizada · Junta|0","2026-01-18|public_holiday|Festivo|1","2026-01-25|public_holiday|Festivo|1",
   "2026-02-01|public_holiday|Festivo|1","2026-02-08|public_holiday|Festivo|1","2026-02-15|public_holiday|Festivo|1","2026-02-22|public_holiday|Festivo|1","2026-02-28|optional_junta_opening|Apertura autorizada · Junta|0",
@@ -275,7 +277,13 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     const balance=ledger.reduce((a,x)=>a+Number(x.minutes_delta||0),0),prefix=balance>0?"+":balance<0?"−":"";
     $("workBalance").textContent=prefix+Math.floor(Math.abs(balance)/60)+" h "+String(Math.abs(balance)%60).padStart(2,"0")+" min";
     if(weeks.length){
-      $("workNotice").textContent="Calendario 2026 cargado: "+weeks.length+" semanas y "+special.length+" días especiales. Las semanas de turno 5 necesitan que confirmemos su variante 5A o 5B.";
+      const variantUpdates=weeks.filter(w=>w.store_shift==="5"&&variantForWeek(w.week_number)&&w.shift_variant!==variantForWeek(w.week_number));
+      if(variantUpdates.length){
+        const updates=await Promise.all(variantUpdates.map(w=>db.from("work_week_assignments").update({shift_variant:variantForWeek(w.week_number)}).eq("user_id",state.user.id).eq("planning_year",2026).eq("week_number",w.week_number)));
+        const updateError=updates.find(x=>x.error);if(updateError)throw updateError.error;
+        variantUpdates.forEach(w=>w.shift_variant=variantForWeek(w.week_number));
+      }
+      $("workNotice").textContent="Calendario 2026 cargado: "+weeks.length+" semanas y "+special.length+" días especiales. Las variantes 5A y 5B están asignadas según el ciclo de rebajas.";
       $("workWeekTable").innerHTML='<table class="work-table"><thead><tr><th>Semana</th><th>Fechas</th><th>Turno tienda</th><th>Tu plantilla</th></tr></thead><tbody>'+weeks.map(w=>'<tr><td>Semana '+w.week_number+'</td><td>'+workPrettyDate(w.starts_on)+' – '+workPrettyDate(w.ends_on)+'</td><td><span class="work-pill">Turno '+w.store_shift+'</span></td><td>'+(w.store_shift==="5"?(w.shift_variant||"Variante pendiente"):"Turno "+w.store_shift)+'</td></tr>').join("")+'</tbody></table>';
     }
     const closed=special.filter(x=>x.store_closed).length,optional=special.length-closed;
@@ -290,7 +298,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
       const p=await db.from("work_profiles").upsert({user_id:state.user.id,planning_year:2026,personal_shift:1,weekly_contract_minutes:1800,clock_threshold_minutes:10,timezone:"Europe/Madrid"},{onConflict:"user_id"});if(p.error)throw p.error;
       const templates=Object.keys(workShiftSchedules).map(k=>({user_id:state.user.id,shift_code:k,label:workShiftSchedules[k].label,weekly_minutes:1800,schedule:workShiftSchedules[k].schedule}));
       const t=await db.from("work_shift_templates").upsert(templates,{onConflict:"user_id,shift_code"});if(t.error)throw t.error;
-      const weeks=storeShiftByWeek.map((shift,i)=>({user_id:state.user.id,planning_year:2026,week_number:i+1,starts_on:weekIso(i+1,0),ends_on:weekIso(i+1,6),store_shift:String(shift),shift_variant:null}));
+      const weeks=storeShiftByWeek.map((shift,i)=>({user_id:state.user.id,planning_year:2026,week_number:i+1,starts_on:weekIso(i+1,0),ends_on:weekIso(i+1,6),store_shift:String(shift),shift_variant:variantForWeek(i+1)}));
       const w=await db.from("work_week_assignments").upsert(weeks,{onConflict:"user_id,planning_year,week_number"});if(w.error)throw w.error;
       const d=await db.from("work_special_days").upsert(specialRows.map(x=>({...x,user_id:state.user.id})),{onConflict:"user_id,day_date"});if(d.error)throw d.error;
       await loadWorkDashboard();showToast("Calendario laboral 2026 preparado.");
