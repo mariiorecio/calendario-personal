@@ -52,6 +52,23 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
 .footer-note{text-align:center;color:#a0a9a2;font-size:11px;margin:20px 0 0}
 @media(max-width:850px){.layout{grid-template-columns:1fr}.side{grid-template-columns:1fr 1fr}.day{min-height:90px}.week-agenda{grid-template-columns:repeat(2,minmax(0,1fr))}.year-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.week-agenda{grid-template-columns:1fr}.year-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.view-tabs{width:100%;justify-content:space-between}.view-tab{padding:8px 9px}.shell{padding:18px 12px 34px}.topbar{align-items:flex-start}.top-actions{gap:4px}.user-label{display:none}.calendar-panel{padding:12px 8px}.panel-head{padding:3px 5px}.month-title{font-size:17px;min-width:145px}.day{min-height:76px;padding:5px 3px;border-radius:9px}.daynum{width:23px;height:23px;font-size:11px}.event-chip{font-size:9px;padding:3px 4px}.weekday{font-size:9px}.side{grid-template-columns:1fr}.form-grid{grid-template-columns:1fr}.full{grid-column:auto}.modal{padding:18px}.btn{padding:10px 12px}}
+
+.work-tabs{display:flex;gap:7px;margin:0 0 20px;padding:4px;background:#f0f3f0;border-radius:13px;width:max-content}
+.work-tab{border:0;background:transparent;color:#66736b;border-radius:9px;padding:9px 16px;font-size:13px;font-weight:700}
+.work-tab.active{background:#fff;color:var(--green);box-shadow:0 2px 8px rgba(27,48,36,.08)}
+.work-view{display:none}.work-view.active{display:block}
+.work-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}
+.work-stat{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px}
+.work-stat small{display:block;color:var(--muted);font-size:11px;margin-bottom:6px}.work-stat strong{font-size:24px;letter-spacing:-.04em}
+.work-section{padding:20px;margin:16px 0}.work-section h2{font-size:17px;margin:0 0 8px}
+.work-table-wrap{overflow:auto}.work-table{width:100%;border-collapse:collapse;font-size:12px;min-width:540px}
+.work-table th,.work-table td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left}
+.work-table th{color:var(--muted);font-weight:700;background:#fafbfa}
+.work-pill{display:inline-block;padding:4px 8px;border-radius:20px;background:#edf3ee;color:#365b43;font-size:11px;font-weight:700}
+.work-pill.optional{background:#fff2df;color:#8a5a20}.work-pill.closed{background:#f2eeee;color:#865454}
+.work-notice{padding:13px 15px;border-radius:13px;background:#f2f6f2;color:#53645a;font-size:13px;margin:12px 0}
+@media(max-width:850px){.work-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.work-tabs{width:100%}.work-tab{flex:1;padding:9px 10px}.work-grid{gap:8px}.work-stat{padding:12px}.work-stat strong{font-size:21px}.work-section{padding:14px}}
 </style>
 </head>
 <body>
@@ -75,6 +92,11 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     <div class="brand"><div class="brandmark">C</div><div><div class="brandname">Calendario</div><div class="brandtag">Tu tiempo, bien organizado</div></div></div>
     <div class="top-actions"><span id="userEmail" class="user-label"></span><button id="signOut" class="btn secondary small">Cerrar sesión</button></div>
   </header>
+
+  <div class="work-tabs" role="tablist" aria-label="Secciones principales">
+    <button id="agendaTab" class="work-tab active" type="button">Agenda</button><button id="workTab" class="work-tab" type="button">Trabajo</button>
+  </div>
+  <div id="agendaSection" class="work-view active">
   <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin-bottom:22px">
     <div><h1>Tu agenda</h1><p class="sub">Todo lo importante, en un mismo lugar.</p></div>
     <button id="newEvent" class="btn">＋ Nuevo evento</button>
@@ -96,8 +118,26 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
       <section class="panel side-panel"><h2 class="side-title">Próximos eventos</h2><div id="upcomingList"></div></section>
     </aside>
   </main>
+
   <p class="footer-note">Sincronizado con tu cuenta · Zona horaria: Europe/Madrid</p>
-</div>
+  </div>
+  <section id="workSection" class="work-view">
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:16px">
+      <div><h1>Trabajo</h1><p class="sub">Tu calendario laboral y el control de horas.</p></div>
+      <button id="setupWork2026" class="btn">Preparar calendario 2026</button>
+    </div>
+    <div id="workNotice" class="work-notice">Todavía no has cargado tu calendario laboral. Pulsa «Preparar calendario 2026» para guardar las plantillas, las 53 semanas y los días especiales en tu cuenta.</div>
+    <div class="work-grid">
+      <div class="work-stat"><small>Contrato semanal</small><strong id="workContract">30 h</strong></div>
+      <div class="work-stat"><small>Tu turno personal</small><strong id="workPersonalShift">1</strong></div>
+      <div class="work-stat"><small>Semanas configuradas</small><strong id="workWeeksCount">—</strong></div>
+      <div class="work-stat"><small>Saldo de horas</small><strong id="workBalance">0 h</strong></div>
+    </div>
+    <section class="panel work-section"><h2>Calendario laboral 2026</h2><p class="sub" style="font-size:13px;margin-bottom:12px">Rotación semanal de la tienda y plantilla que te corresponde aplicar.</p><div id="workWeekTable" class="work-table-wrap"><p class="empty">Carga primero el calendario laboral para visualizar las semanas.</p></div></section>
+    <section class="panel work-section"><h2>Festivos y aperturas voluntarias</h2><p class="sub" style="font-size:13px;margin-bottom:12px">Los festivos de cierre no generan trabajo ordinario. Las aperturas autorizadas son voluntarias y se registrarán aparte.</p><div id="workSpecialSummary" class="empty">Aún no hay días especiales cargados.</div></section>
+    <p class="footer-note">Los datos laborales se guardan en tu cuenta y son independientes de los eventos de tu agenda.</p>
+  </section>
+
 
 <div id="eventBackdrop" class="modal-backdrop">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
@@ -194,6 +234,73 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     if(/already registered/i.test(m))return "Ese correo ya tiene una cuenta. Prueba a iniciar sesión.";
     return m;
   }
+
+  const workShiftSchedules = {
+    "1":{label:"Turno 1",weekly_minutes:1800,schedule:{mon:[["08:00","14:00"]],tue:[["10:00","18:00"]],wed:[["18:00","22:00"]],thu:[["14:00","22:00"]],fri:[["10:00","14:00"]],sat:[],sun:[]}},
+    "2":{label:"Turno 2",weekly_minutes:1800,schedule:{mon:[["15:00","22:00"]],tue:[],wed:[["10:00","14:00"]],thu:[["07:00","14:00"]],fri:[["18:00","22:00"]],sat:[["14:00","22:00"]],sun:[]}},
+    "3":{label:"Turno 3",weekly_minutes:1800,schedule:{mon:[["07:00","14:00"]],tue:[],wed:[["10:00","14:00"]],thu:[["17:00","22:00"]],fri:[["12:00","18:00"]],sat:[["10:00","14:00"],["18:00","22:00"]],sun:[]}},
+    "4":{label:"Turno 4",weekly_minutes:1800,schedule:{mon:[["15:00","22:00"]],tue:[],wed:[["10:00","14:00"]],thu:[["14:00","21:00"]],fri:[["18:00","22:00"]],sat:[["10:00","18:00"]],sun:[]}},
+    "5A":{label:"Turno 5A",weekly_minutes:1800,schedule:{mon:[],tue:[["16:00","22:00"]],wed:[["10:00","16:00"]],thu:[["08:00","15:00"]],fri:[["15:00","22:00"]],sat:[["10:00","14:00"]],sun:[]}},
+    "5B":{label:"Turno 5B",weekly_minutes:1800,schedule:{mon:[["07:00","14:00"]],tue:[],wed:[["16:00","22:00"]],thu:[["16:00","22:00"]],fri:[["10:00","15:00"]],sat:[["16:00","22:00"]],sun:[]}}
+  };
+  const storeShiftByWeek=[5,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,5,1,2,3,4,1,2,5,3,4,1,2,3,4,1,2,3,4,1,2,3,4,5,1,2,3,4,5];
+  const specialRows=[
+  "2026-01-01|public_holiday|Festivo|1","2026-01-04|optional_junta_opening|Apertura autorizada · Junta|0","2026-01-06|public_holiday|Festivo|1","2026-01-11|optional_junta_opening|Apertura autorizada · Junta|0","2026-01-18|public_holiday|Festivo|1","2026-01-25|public_holiday|Festivo|1",
+  "2026-02-01|public_holiday|Festivo|1","2026-02-08|public_holiday|Festivo|1","2026-02-15|public_holiday|Festivo|1","2026-02-22|public_holiday|Festivo|1","2026-02-28|optional_junta_opening|Apertura autorizada · Junta|0",
+  "2026-03-01|public_holiday|Festivo|1","2026-03-08|public_holiday|Festivo|1","2026-03-15|public_holiday|Festivo|1","2026-03-22|public_holiday|Festivo|1","2026-03-29|optional_tourist_opening|Apertura autorizada · zona turística|0",
+  "2026-04-02|optional_junta_opening|Apertura autorizada · Junta|0","2026-04-03|optional_tourist_opening|Apertura autorizada · zona turística|0","2026-04-05|optional_tourist_opening|Apertura autorizada · zona turística|0","2026-04-12|public_holiday|Festivo|1","2026-04-19|public_holiday|Festivo|1","2026-04-26|public_holiday|Festivo|1",
+  "2026-05-01|public_holiday|Festivo|1","2026-05-03|optional_junta_opening|Apertura autorizada · Junta|0","2026-05-10|public_holiday|Festivo|1","2026-05-17|public_holiday|Festivo|1","2026-05-24|public_holiday|Festivo|1","2026-05-31|public_holiday|Festivo|1",
+  "2026-06-07|optional_tourist_opening|Apertura autorizada · zona turística|0","2026-06-11|optional_tourist_opening|Apertura autorizada · zona turística|0","2026-06-14|optional_tourist_opening|Apertura autorizada · zona turística|0","2026-06-21|optional_tourist_opening|Apertura autorizada · zona turística|0","2026-06-28|optional_tourist_opening|Apertura autorizada · zona turística|0",
+  "2026-07-05|optional_junta_opening|Apertura autorizada · Junta|0","2026-07-12|optional_tourist_opening|Apertura autorizada · zona turística|0","2026-07-19|optional_tourist_opening|Apertura autorizada · zona turística|0","2026-07-26|optional_junta_opening|Apertura autorizada · Junta|0",
+  "2026-08-02|optional_junta_opening|Apertura autorizada · Junta|0","2026-08-09|optional_tourist_opening|Apertura autorizada · zona turística|0","2026-08-15|optional_junta_opening|Apertura autorizada · Junta|0","2026-08-16|optional_tourist_opening|Apertura autorizada · zona turística|0","2026-08-23|optional_tourist_opening|Apertura autorizada · zona turística|0","2026-08-30|optional_tourist_opening|Apertura autorizada · zona turística|0",
+  "2026-09-06|optional_tourist_opening|Apertura autorizada · zona turística|0","2026-09-13|optional_tourist_opening|Apertura autorizada · zona turística|0","2026-09-20|optional_tourist_opening|Apertura autorizada · zona turística|0","2026-09-27|optional_tourist_opening|Apertura autorizada · zona turística|0",
+  "2026-10-04|public_holiday|Festivo|1","2026-10-11|public_holiday|Festivo|1","2026-10-12|optional_junta_opening|Apertura autorizada · Junta|0","2026-10-18|public_holiday|Festivo|1","2026-10-19|local_holiday|Festivo local|1","2026-10-25|public_holiday|Festivo|1",
+  "2026-11-01|public_holiday|Festivo|1","2026-11-02|optional_junta_opening|Apertura autorizada · Junta|0","2026-11-08|public_holiday|Festivo|1","2026-11-15|public_holiday|Festivo|1","2026-11-22|public_holiday|Festivo|1","2026-11-29|optional_junta_opening|Apertura autorizada · Junta|0",
+  "2026-12-06|public_holiday|Festivo|1","2026-12-07|optional_junta_opening|Apertura autorizada · Junta|0","2026-12-08|public_holiday|Festivo|1","2026-12-13|optional_junta_opening|Apertura autorizada · Junta|0","2026-12-20|optional_junta_opening|Apertura autorizada · Junta|0","2026-12-25|public_holiday|Festivo|1","2026-12-27|optional_junta_opening|Apertura autorizada · Junta|0"
+  ].map(x=>{const a=x.split("|");return {day_date:a[0],day_type:a[1],label:a[2],store_closed:a[3]==="1"};});
+  function weekIso(n,offset){const d=new Date(2025,11,29+7*(n-1)+offset,12);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+  function workPrettyDate(s){return new Intl.DateTimeFormat("es-ES",{day:"2-digit",month:"short"}).format(new Date(s+"T12:00:00"));}
+  async function loadWorkDashboard(){
+    if(!state.user)return;
+    const results=await Promise.all([
+      db.from("work_profiles").select("*").eq("user_id",state.user.id).maybeSingle(),
+      db.from("work_week_assignments").select("*").eq("user_id",state.user.id).eq("planning_year",2026).order("week_number"),
+      db.from("work_special_days").select("*").eq("user_id",state.user.id).gte("day_date","2026-01-01").lte("day_date","2026-12-31").order("day_date"),
+      db.from("work_hour_ledger").select("minutes_delta").eq("user_id",state.user.id)
+    ]);
+    const err=results.find(x=>x.error);if(err){$("workNotice").textContent="No se han podido cargar los datos laborales: "+err.error.message;return;}
+    const profile=results[0].data,weeks=results[1].data||[],special=results[2].data||[],ledger=results[3].data||[];
+    $("workContract").textContent=profile?Math.floor(profile.weekly_contract_minutes/60)+" h":"30 h";
+    $("workPersonalShift").textContent=profile?profile.personal_shift:"1";$("workWeeksCount").textContent=weeks.length||"—";
+    const balance=ledger.reduce((a,x)=>a+Number(x.minutes_delta||0),0),prefix=balance>0?"+":balance<0?"−":"";
+    $("workBalance").textContent=prefix+Math.floor(Math.abs(balance)/60)+" h "+String(Math.abs(balance)%60).padStart(2,"0")+" min";
+    if(weeks.length){
+      $("workNotice").textContent="Calendario 2026 cargado: "+weeks.length+" semanas y "+special.length+" días especiales. Las semanas de turno 5 necesitan que confirmemos su variante 5A o 5B.";
+      $("workWeekTable").innerHTML='<table class="work-table"><thead><tr><th>Semana</th><th>Fechas</th><th>Turno tienda</th><th>Tu plantilla</th></tr></thead><tbody>'+weeks.map(w=>'<tr><td>Semana '+w.week_number+'</td><td>'+workPrettyDate(w.starts_on)+' – '+workPrettyDate(w.ends_on)+'</td><td><span class="work-pill">Turno '+w.store_shift+'</span></td><td>'+(w.store_shift==="5"?(w.shift_variant||"Variante pendiente"):"Turno "+w.store_shift)+'</td></tr>').join("")+'</tbody></table>';
+    }
+    const closed=special.filter(x=>x.store_closed).length,optional=special.length-closed;
+    $("workSpecialSummary").innerHTML=special.length?'<span class="work-pill closed">'+closed+' festivos/cierres</span> &nbsp; <span class="work-pill optional">'+optional+' aperturas voluntarias</span>':"Aún no hay días especiales cargados.";
+  }
+  async function setupWorkCalendar2026(){
+    const btn=$("setupWork2026");btn.disabled=true;btn.textContent="Preparando…";
+    try{
+      const check=await db.from("work_week_assignments").select("id").eq("user_id",state.user.id).eq("planning_year",2026).limit(1);
+      if(check.error)throw check.error;
+      if(check.data&&check.data.length){await loadWorkDashboard();showToast("El calendario laboral 2026 ya estaba cargado.");return;}
+      const p=await db.from("work_profiles").upsert({user_id:state.user.id,planning_year:2026,personal_shift:1,weekly_contract_minutes:1800,clock_threshold_minutes:10,timezone:"Europe/Madrid"},{onConflict:"user_id"});if(p.error)throw p.error;
+      const templates=Object.keys(workShiftSchedules).map(k=>({user_id:state.user.id,shift_code:k,label:workShiftSchedules[k].label,weekly_minutes:1800,schedule:workShiftSchedules[k].schedule}));
+      const t=await db.from("work_shift_templates").upsert(templates,{onConflict:"user_id,shift_code"});if(t.error)throw t.error;
+      const weeks=storeShiftByWeek.map((shift,i)=>({user_id:state.user.id,planning_year:2026,week_number:i+1,starts_on:weekIso(i+1,0),ends_on:weekIso(i+1,6),store_shift:String(shift),shift_variant:null}));
+      const w=await db.from("work_week_assignments").upsert(weeks,{onConflict:"user_id,planning_year,week_number"});if(w.error)throw w.error;
+      const d=await db.from("work_special_days").upsert(specialRows.map(x=>({...x,user_id:state.user.id})),{onConflict:"user_id,day_date"});if(d.error)throw d.error;
+      await loadWorkDashboard();showToast("Calendario laboral 2026 preparado.");
+    }catch(err){$("workNotice").textContent="No se pudo preparar el calendario: "+(err.message||err);}
+    finally{btn.disabled=false;btn.textContent="Preparar calendario 2026";}
+  }
+  $("agendaTab").addEventListener("click",()=>{$("agendaTab").classList.add("active");$("workTab").classList.remove("active");$("agendaSection").classList.add("active");$("workSection").classList.remove("active");});
+  $("workTab").addEventListener("click",()=>{$("workTab").classList.add("active");$("agendaTab").classList.remove("active");$("workSection").classList.add("active");$("agendaSection").classList.remove("active");loadWorkDashboard();});
+  $("setupWork2026").addEventListener("click",setupWorkCalendar2026);
+
   async function enterApp(user){
     state.user=user; $("userEmail").textContent=user.email||"Cuenta"; $("authView").classList.add("hidden"); $("appView").classList.remove("hidden");
     await migrateLegacyOnce(); await loadEvents();
