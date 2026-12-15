@@ -659,7 +659,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     workWeekAssignments=weeks;workLedgerEntries=ledger;
     workClockThreshold=Number(profile?.clock_threshold_minutes||10);
     workDefaultLocation=profile?.work_location_text||"";
-    if($("workDefaultLocationInput"))$("workDefaultLocationInput").value=workDefaultLocation;
+    if($("workDefaultLocationInput"))$("workDefaultLocationInput").value=workDefaultLocation||"Massimo Dutti, Centro Comercial La Cañada, Marbella, Málaga, España";
     if($("workLocationStatus"))$("workLocationStatus").textContent=workDefaultLocation?"Ubicación predeterminada: "+workDefaultLocation:"Todavía no has configurado una ubicación habitual.";
     $("workContract").textContent=profile?Math.floor(profile.weekly_contract_minutes/60)+" h":"30 h";
     $("workPersonalShift").textContent=profile?profile.personal_shift:"1";$("workWeeksCount").textContent=weeks.length||"—";
