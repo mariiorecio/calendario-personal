@@ -300,7 +300,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
   let workCalendarMonth=(new Date().getFullYear()===2026?new Date().getMonth():0);
   let selectedWorkDate=null;
   function workDateKey(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
-  function workMinutesOf(segments){return (segments||[]).reduce((sum,p)=>sum+Math.max(0,timeToMinutes(p[1])-timeToMinutes(p[0])),0);}
+  function workMinutesOf(segments){const mins=t=>{const a=String(t).split(":").map(Number);return (a[0]||0)*60+(a[1]||0);};return (segments||[]).reduce((sum,p)=>sum+Math.max(0,mins(p[1])-mins(p[0])),0);}
   function workEscape(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
   function workDuration(minutes){const n=Number(minutes||0);return Math.floor(n/60)+" h "+String(n%60).padStart(2,"0")+" min";}
   async function ensureWorkDayRecords(weeks,special,existing){
