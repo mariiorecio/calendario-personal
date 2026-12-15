@@ -184,7 +184,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     </section>
     <aside class="side">
       <section class="panel side-panel"><h2 id="sidePeriodTitle" class="side-title">Este mes</h2><div class="statline"><span>Eventos en el periodo</span><strong id="monthCount">0</strong></div><div class="statline"><span>Días con actividad</span><strong id="activeDays">0</strong></div><div class="statline"><span>Próximo evento</span><strong id="nextDate">—</strong></div></section>
-      <section class="panel side-panel"><h2 class="side-title">Compatibilidad de horarios</h2><div id="compatibilitySummary" class="empty">Analizando tus compromisos…</div><div id="compatibilityList"></div></section>
+      <section class="panel side-panel"><h2 class="side-title">Compatibilidad de horarios</h2><div id="compatibilitySummary" class="empty">Analizando tus compromisos…</div><div id="compatibilityList"></div><div style="margin-top:12px"><button id="calculateRoutes" class="btn" type="button">Calcular desplazamientos</button><div id="routeResults" class="empty" style="margin-top:8px">Las rutas se calculan solo cuando pulses el botón. Necesitamos la ubicación de ambos compromisos.</div></div></section>
       <section class="panel side-panel"><h2 class="side-title">Próximos eventos</h2><div id="upcomingList"></div></section>
     </aside>
   </main>
@@ -309,6 +309,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
 
   const $ = (id) => document.getElementById(id);
   const state = { user:null, month:new Date(new Date().getFullYear(),new Date().getMonth(),1), currentDate:new Date(), view:"month", events:[], rawEvents:[], recurrenceRules:[], exceptions:[], editingId:null, editingOccurrence:null, authMode:"login", busy:false };
+  const routeCache = new Map();
   const categories = ["Trabajo","Deporte","Eventos y planes","Citas personales","Viajes","Otros"];
   const fmtMonth = new Intl.DateTimeFormat("es-ES",{month:"long",year:"numeric"});
   const fmtDay = new Intl.DateTimeFormat("es-ES",{day:"2-digit",month:"short"});
@@ -813,6 +814,9 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     if(prep+travelBefore>0)return " Te faltan "+missingText+": necesitas adelantar la preparación y la salida "+missingText+".";
     return " Te faltan "+missingText+" de margen.";
   }
+  function routePairKey(a,b){
+    return (a.occurrenceId||a.id||a.starts_at)+"->"+(b.occurrenceId||b.id||b.starts_at);
+  }
   function analyzeCompatibility(){
     const events=[...state.events].filter(ev=>!ev.is_all_day).sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
     const conflicts=[];
@@ -821,12 +825,17 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
         const a=events[i],b=events[j],aStart=new Date(a.starts_at).getTime(),aEnd=new Date(a.ends_at).getTime(),bStart=new Date(b.starts_at).getTime(),bEnd=new Date(b.ends_at).getTime();
         if(localISODate(new Date(a.starts_at))!==localISODate(new Date(b.starts_at)))continue;
         if(a.isWorkShift&&b.isWorkShift)continue;
-        const am=eventMargins(a),bm=eventMargins(b),requiredGap=am.after+bm.before;
+        const am=eventMargins(a),bm=eventMargins(b),route=routeCache.get(routePairKey(a,b));
+        const routeMinutes=route&&Number.isFinite(route.durationSeconds)?Math.ceil(route.durationSeconds/60):0;
+        const requiredGap=am.after+bm.before+routeMinutes;
         if(bStart<aEnd){
           conflicts.push({level:"incompatible",a,b,detail:"Los horarios se solapan "+durationMinutes(new Date(Math.max(aStart,bStart)).toISOString(),new Date(Math.min(aEnd,bEnd)).toISOString())+"."});
         }else{
           const gap=Math.round((bStart-aEnd)/60000);
-          if(requiredGap>0&&gap<requiredGap)conflicts.push({level:"adjusted",a,b,detail:"Hay "+durationMinutes(aEnd,bStart)+" entre ambos, pero los márgenes indicados requieren "+durationMinutes(new Date(0).toISOString(),new Date(requiredGap*60000).toISOString())+"."+compatibilityAdvice(a,b,gap,requiredGap)});
+          if(requiredGap>0&&gap<requiredGap){
+            const routeNote=routeMinutes>0?" La ruta estimada añade "+durationMinutes(new Date(0).toISOString(),new Date(routeMinutes*60000).toISOString())+".":"";
+            conflicts.push({level:"adjusted",a,b,detail:"Hay "+durationMinutes(aEnd,bStart)+" entre ambos, pero los márgenes y el desplazamiento estimado requieren "+durationMinutes(new Date(0).toISOString(),new Date(requiredGap*60000).toISOString())+"."+routeNote+compatibilityAdvice(a,b,gap,requiredGap)});
+          }
         }
       }
     }
@@ -835,13 +844,64 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
   function renderCompatibility(){
     const summary=$("compatibilitySummary"),list=$("compatibilityList");if(!summary||!list)return;
     const conflicts=analyzeCompatibility(),hard=conflicts.filter(x=>x.level==="incompatible").length,adjusted=conflicts.filter(x=>x.level==="adjusted").length;
-    summary.innerHTML=conflicts.length?'<strong style="color:#a34843">'+hard+' incompatibles</strong> · <strong style="color:#a66a25">'+adjusted+' ajustados</strong> en el periodo visible.':'<span style="color:#25634b;font-weight:700">Sin conflictos detectados</span><div style="font-size:11px;color:var(--muted);margin-top:4px">Los turnos laborales también están incluidos.';
+    summary.innerHTML=conflicts.length?'<strong style="color:#a34843">'+hard+' incompatibles</strong> · <strong style="color:#a66a25">'+adjusted+' ajustados</strong> en el periodo visible.':'<span style="color:#25634b;font-weight:700">Sin conflictos de horario detectados</span><div style="font-size:11px;color:var(--muted);margin-top:4px">Los turnos laborales también están incluidos. Si aún no has calculado las rutas, el análisis de desplazamientos está pendiente.';
     list.innerHTML=conflicts.slice(0,8).map(c=>{
       const aName=c.a.isWorkShift?"Trabajo":c.a.title,bName=c.b.isWorkShift?"Trabajo":c.b.title;
       const date=new Date(c.a.starts_at).toLocaleDateString("es-ES",{weekday:"short",day:"numeric",month:"short"});
       return '<div style="padding:10px 0;border-top:1px solid var(--line)"><div style="font-size:12px;font-weight:750;color:'+(c.level==="incompatible"?"#a34843":"#a66a25")+'">'+(c.level==="incompatible"?"Incompatible":"Ajustado")+' · '+date+'</div><div style="font-size:12px;margin-top:3px">'+esc(aName)+' ('+eventTimeRange(c.a)+') ↔ '+esc(bName)+' ('+eventTimeRange(c.b)+')</div><div style="font-size:11px;color:var(--muted);margin-top:3px">'+esc(c.detail)+'</div></div>';
     }).join("")+(conflicts.length>8?'<div class="empty">Y '+(conflicts.length-8)+' conflictos más.</div>':"");
   }
+  async function calculateVisibleRoutes(){
+    const button=$("calculateRoutes"),box=$("routeResults");
+    if(!state.user||!button||!box)return;
+    const original=button.textContent;
+    button.disabled=true;button.textContent="Calculando…";
+    box.textContent="Revisando los compromisos y calculando las rutas disponibles…";
+    const events=[...state.events].filter(ev=>!ev.is_all_day).sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
+    const rows=[];let requests=0;
+    try{
+      for(let i=0;i<events.length-1;i++){
+        const a=events[i],b=events[i+1];
+        if(localISODate(new Date(a.starts_at))!==localISODate(new Date(b.starts_at)))continue;
+        if(new Date(b.starts_at)<=new Date(a.ends_at))continue;
+        const origin=String(a.location_text||"").trim(),destination=String(b.location_text||"").trim();
+        const labelA=a.isWorkShift?"Trabajo":a.title,labelB=b.isWorkShift?"Trabajo":b.title;
+        if(!origin||!destination){
+          rows.push({label:labelA+" → "+labelB,message:"No calculada: falta la ubicación de "+(!origin&&!destination?"ambos compromisos":!origin?"origen":"destino")+"."});
+          continue;
+        }
+        if(origin.toLocaleLowerCase("es")===destination.toLocaleLowerCase("es")){
+          routeCache.set(routePairKey(a,b),{durationSeconds:0,distanceMeters:0,sameLocation:true,trafficAware:false});
+          rows.push({label:labelA+" → "+labelB,message:"Misma ubicación; no se necesita desplazamiento."});
+          continue;
+        }
+        const key=routePairKey(a,b);
+        let route=routeCache.get(key);
+        if(!route){
+          if(requests>=5){rows.push({label:labelA+" → "+labelB,message:"Pendiente: límite de 5 consultas por análisis para proteger la cuota de demostración."});continue;}
+          const departure=new Date(a.ends_at),now=new Date(),sevenDays=new Date(now.getTime()+7*86400000);
+          const body={origin,destination};
+          if(departure>now&&departure<=sevenDays)body.departureTime=departure.toISOString();
+          const {data,error}=await db.functions.invoke("calculate-route",{body});
+          if(error)throw error;
+          if(!data||data.error)throw new Error(data?.error||"Google Maps no ha devuelto una ruta.");
+          route=data;routeCache.set(key,route);requests++;
+        }
+        const mins=Math.ceil((route.durationSeconds||0)/60);
+        const km=route.distanceMeters==null?"":(route.distanceMeters/1000).toLocaleString("es-ES",{maximumFractionDigits:1})+" km";
+        const traffic=route.trafficAware?" · tráfico estimado incluido":" · sin estimación de tráfico";
+        rows.push({label:labelA+" → "+labelB,message:"Trayecto: "+mins+" min"+(km?" · "+km:"")+traffic});
+      }
+      if(!rows.length)rows.push({label:"Sin rutas para calcular",message:"En este periodo no hay dos compromisos consecutivos del mismo día que requieran revisar un desplazamiento."});
+      box.innerHTML=rows.map(r=>'<div style="padding:8px 0;border-top:1px solid var(--line)"><strong style="font-size:12px">'+esc(r.label)+'</strong><div style="font-size:11px;color:var(--muted)">'+esc(r.message)+'</div></div>').join("");
+      renderCompatibility();
+    }catch(err){
+      box.innerHTML='<div style="color:#a34843;font-size:12px">'+esc(err?.message||"No se pudieron calcular las rutas.")+'</div>';
+    }finally{
+      button.disabled=false;button.textContent=original;
+    }
+  }
+  $("calculateRoutes").addEventListener("click",calculateVisibleRoutes);
   function render(){
     const y=state.currentDate.getFullYear(),m=state.currentDate.getMonth();
     const weekStart=new Date(state.currentDate);weekStart.setDate(weekStart.getDate()-((weekStart.getDay()+6)%7));
