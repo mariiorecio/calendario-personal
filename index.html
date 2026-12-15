@@ -197,8 +197,6 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
       <button id="setupWork2026" class="btn">Preparar calendario 2026</button>
     </div>
     <div id="workNotice" class="work-notice">Todavía no has cargado tu calendario laboral. Pulsa «Preparar calendario 2026» para guardar las plantillas, las 53 semanas y los días especiales en tu cuenta.</div>
-    <section class="work-section" style="margin:14px 0;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--panel)"><h2 style="margin:0 0 6px;font-size:16px">Ubicación habitual del trabajo</h2><p class="sub" style="font-size:12px;margin:0 0 12px">Se aplicará automáticamente a todos tus turnos. Puedes indicar una ubicación diferente en un día concreto.</p><div class="work-return-field"><label for="workDefaultLocationInput">Centro de trabajo</label><input id="workDefaultLocationInput" type="text" maxlength="300" placeholder="Ej. Massimo Dutti, Centro Comercial La Cañada, Marbella"></div><div class="work-save-row"><button type="button" class="work-save-btn" id="saveWorkDefaultLocation">Guardar ubicación habitual</button></div><p id="workLocationStatus" class="work-clock-help" style="margin:8px 0 0">Todavía no has configurado una ubicación habitual.</p></section>
-
     <div class="work-grid work-overview">
       <div class="work-stat"><small>Contrato semanal</small><strong id="workContract">30 h</strong></div>
       <div class="work-stat"><small>Tu turno personal</small><strong id="workPersonalShift">1</strong></div>
@@ -256,6 +254,22 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
         <div class="work-accordion-content">
           <p class="sub" style="font-size:13px;margin-bottom:12px">Los festivos de cierre no generan trabajo ordinario. Las aperturas autorizadas son voluntarias y se registran aparte.</p>
           <div id="workSpecialSummary" class="empty">Aún no hay días especiales cargados.</div>
+        </div>
+      </details>
+      <details class="work-section work-accordion-item">
+        <summary class="work-accordion-summary">
+          <span class="work-accordion-title">Configuración laboral</span>
+          <span class="work-accordion-description">Ubicación habitual del centro de trabajo y otros ajustes personales.</span>
+          <span class="work-accordion-chevron" aria-hidden="true">⌄</span>
+        </summary>
+        <div class="work-accordion-content">
+          <section style="margin:0;padding:0">
+            <h2 style="margin:0 0 6px;font-size:16px">Ubicación habitual del trabajo</h2>
+            <p class="sub" style="font-size:12px;margin:0 0 12px">Se aplicará automáticamente a todos tus turnos. Puedes indicar una ubicación diferente en un día concreto.</p>
+            <div class="work-return-field"><label for="workDefaultLocationInput">Centro de trabajo</label><input id="workDefaultLocationInput" type="text" maxlength="300" placeholder="Ej. Massimo Dutti, Centro Comercial La Cañada, Marbella"></div>
+            <div class="work-save-row"><button type="button" class="work-save-btn" id="saveWorkDefaultLocation">Guardar ubicación habitual</button></div>
+            <p id="workLocationStatus" class="work-clock-help" style="margin:8px 0 0">Todavía no has configurado una ubicación habitual.</p>
+          </section>
         </div>
       </details>
     </div>
