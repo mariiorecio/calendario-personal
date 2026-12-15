@@ -87,6 +87,19 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
 .work-day-detail{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:13px;background:#fbfcfb}
 .work-day-detail h3{margin:0 0 7px;font-size:15px}
 .work-day-detail p{margin:5px 0;color:#657169;font-size:12px}
+
+.work-clock-form{margin-top:13px;padding-top:13px;border-top:1px solid var(--line)}
+.work-clock-row{display:grid;grid-template-columns:minmax(0,1fr) 1fr 1fr;gap:8px;align-items:end;margin:9px 0}
+.work-clock-row label,.work-return-field label{display:block;color:var(--muted);font-size:11px;font-weight:700;margin-bottom:5px}
+.work-clock-row input,.work-return-field input{width:100%;border:1px solid #dfe5df;background:#fff;border-radius:9px;padding:9px;font-size:13px}
+.work-return-field{max-width:230px;margin:12px 0}
+.work-clock-help{font-size:11px;color:var(--muted);margin:8px 0}
+.work-clock-result{font-size:12px;background:#f1f6f2;border-radius:10px;padding:9px 11px;margin:10px 0;color:#425b49}
+.work-save-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+.work-save-btn{border:0;border-radius:10px;background:var(--green);color:white;padding:10px 14px;font-size:12px;font-weight:700}
+.work-save-btn:disabled{opacity:.55;cursor:wait}
+@media(max-width:560px){.work-clock-row{grid-template-columns:1fr 1fr}.work-clock-row>strong{grid-column:1/-1}}
+
 @media(max-width:560px){.work-day-table th,.work-day-table td{padding:9px 7px;font-size:11px}.work-month-title{font-size:16px;min-width:130px}}
 
 @media(max-width:850px){.work-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -327,6 +340,8 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
       if(error)throw error;
     }
   }
+  let workClockThreshold=10;
+  function clockMinutes(value){if(!value)return null;const p=String(value).split(":").map(Number);return (p[0]||0)*60+(p[1]||0);}
   function renderWorkDayDetail(date){
     const record=workDailyRecords.find(x=>x.work_date===date);
     if(!record){$("workDayDetail").innerHTML="<p>No hay información guardada para este día.</p>";return;}
@@ -338,8 +353,67 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     let explanation="Jornada prevista según la plantilla semanal.";
     if(record.day_status==="day_off")explanation="Día libre según tu plantilla de turnos.";
     if(record.day_status==="holiday")explanation=(special?.label||"Festivo")+". Las horas que coincidían con tu jornada prevista se consideran cumplidas y no tienes que recuperarlas.";
-    if(record.day_status==="optional_opening")explanation=(special?.label||"Apertura voluntaria")+". No hay horario asignado: si decides trabajar, lo registraremos aparte.";
-    $("workDayDetail").innerHTML="<h3>"+workEscape(title)+"</h3><p><strong>Horario previsto:</strong> "+schedule+"</p><p><strong>Duración prevista:</strong> "+workDuration(record.planned_minutes)+"</p><p>"+workEscape(explanation)+"</p>";
+    if(record.day_status==="optional_opening")explanation=(special?.label||"Apertura voluntaria")+". No hay horario asignado: el registro de esa jornada y su compensación se añadirá en la siguiente fase.";
+    const actual=record.actual_segments||[];
+    const actualRows=segments.map((p,i)=>{
+      const a=actual[i]||[];
+      return '<div class="work-clock-row"><strong style="font-size:12px;color:#53645a">Tramo '+(i+1)+' · '+workEscape(p[0])+'–'+workEscape(p[1])+'</strong><div><label for="workClockIn'+i+'">Entrada real</label><input id="workClockIn'+i+'" type="time" value="'+workEscape(a[0]||"")+'"></div><div><label for="workClockOut'+i+'">Salida real</label><input id="workClockOut'+i+'" type="time" value="'+workEscape(a[1]||"")+'"></div></div>';
+    }).join("");
+    const savedActual=record.actual_minutes===null||record.actual_minutes===undefined?"Sin fichaje guardado":workDuration(record.actual_minutes)+" trabajados";
+    const bonus=Number(record.clock_bonus_minutes||0),returned=Number(record.company_returned_minutes||0);
+    let form="";
+    if(record.day_status==="scheduled"&&segments.length){
+      form='<div class="work-clock-form"><strong style="font-size:13px">Registro de horas reales</strong><p class="work-clock-help">Introduce la entrada y salida reales de cada tramo. Solo sumaremos los minutos de entrada anticipada o salida posterior cuando el desfase sea de '+workClockThreshold+' minutos o más. Los retrasos o las salidas anticipadas no se descuentan automáticamente.</p>'+actualRows+'<div class="work-return-field"><label for="workCompanyReturned">Tiempo que la empresa te mandó a casa antes (minutos)</label><input id="workCompanyReturned" type="number" min="0" max="'+Math.max(0,record.planned_minutes)+'" step="1" value="'+returned+'"></div><p class="work-clock-help">Este dato sí resta del saldo de horas. Por ejemplo, 120 minutos equivalen a −2 horas. No lo rellenes si no ha ocurrido.</p><div class="work-clock-result">Fichaje guardado: <strong>'+savedActual+'</strong><br>Minutos adicionales que cuentan: <strong>+'+bonus+' min</strong><br>Horas devueltas por la empresa: <strong>−'+returned+' min</strong></div><div class="work-save-row"><button type="button" class="work-save-btn" id="saveWorkDayRecord" data-work-date="'+date+'">Guardar registro del día</button></div></div>';
+    }else if(record.day_status==="scheduled"&&!segments.length){
+      form='<p class="work-clock-help">No hay tramos de trabajo previstos para esta jornada.</p>';
+    }
+    $("workDayDetail").innerHTML="<h3>"+workEscape(title)+"</h3><p><strong>Horario previsto:</strong> "+schedule+"</p><p><strong>Duración prevista:</strong> "+workDuration(record.planned_minutes)+"</p><p>"+workEscape(explanation)+"</p>"+form;
+  }
+  async function syncWorkLedgerEntry(record,type,minutes,description){
+    const found=await db.from("work_hour_ledger").select("id").eq("user_id",state.user.id).eq("related_day_record_id",record.id).eq("entry_type",type).maybeSingle();
+    if(found.error)throw found.error;
+    if(minutes===0){
+      if(found.data){const del=await db.from("work_hour_ledger").delete().eq("user_id",state.user.id).eq("id",found.data.id);if(del.error)throw del.error;}
+      return;
+    }
+    const payload={user_id:state.user.id,entry_date:record.work_date,minutes_delta:minutes,entry_type:type,description,related_day_record_id:record.id};
+    const result=found.data?await db.from("work_hour_ledger").update(payload).eq("user_id",state.user.id).eq("id",found.data.id):await db.from("work_hour_ledger").insert(payload);
+    if(result.error)throw result.error;
+  }
+  async function saveWorkDayRecord(date){
+    const record=workDailyRecords.find(x=>x.work_date===date);
+    if(!record)return;
+    const button=$("saveWorkDayRecord");if(button){button.disabled=true;button.textContent="Guardando…";}
+    try{
+      const planned=record.planned_segments||[],actual=[],validActual=[];
+      let bonus=0;
+      planned.forEach((p,i)=>{
+        const start=$("workClockIn"+i)?.value||"",end=$("workClockOut"+i)?.value||"";
+        if((start&&!end)||(!start&&end))throw new Error("Completa la entrada y la salida del tramo "+(i+1)+", o deja ambas vacías.");
+        if(!start&&!end){actual.push([null,null]);return;}
+        const actualStart=clockMinutes(start),actualEnd=clockMinutes(end),plannedStart=clockMinutes(p[0]),plannedEnd=clockMinutes(p[1]);
+        if(actualEnd<=actualStart)throw new Error("La salida del tramo "+(i+1)+" debe ser posterior a la entrada.");
+        actual.push([start,end]);validActual.push({start,end});
+        const early=plannedStart-actualStart,late=actualEnd-plannedEnd;
+        if(early>=workClockThreshold)bonus+=early;
+        if(late>=workClockThreshold)bonus+=late;
+      });
+      const returned=Number($("workCompanyReturned")?.value||0);
+      if(!Number.isInteger(returned)||returned<0||returned>record.planned_minutes)throw new Error("Los minutos devueltos por la empresa deben estar entre 0 y "+record.planned_minutes+".");
+      const first=validActual[0],last=validActual[validActual.length-1];
+      const payload={actual_segments:validActual.length?actual:[],actual_minutes:validActual.length?validActual.reduce((sum,a)=>sum+clockMinutes(a.end)-clockMinutes(a.start),0):null,clock_in_at:first?.start||null,clock_out_at:last?.end||null,clock_bonus_minutes:bonus,company_returned_minutes:returned,updated_at:new Date().toISOString()};
+      const updated=await db.from("work_day_records").update(payload).eq("user_id",state.user.id).eq("id",record.id).select("*").single();
+      if(updated.error)throw updated.error;
+      await syncWorkLedgerEntry(updated.data,"clock_bonus",bonus,"Minutos adicionales por fichaje (umbral de "+workClockThreshold+" minutos).");
+      await syncWorkLedgerEntry(updated.data,"company_returned_hours",-returned,"Horas devueltas por la empresa al finalizar antes la jornada.");
+      const index=workDailyRecords.findIndex(x=>x.id===record.id);if(index>=0)workDailyRecords[index]=updated.data;
+      renderWorkDayDetail(date);
+      await loadWorkDashboard();
+      showToast("Registro laboral guardado.");
+    }catch(err){
+      showToast("No se pudo guardar: "+(err.message||err));
+      if(button){button.disabled=false;button.textContent="Guardar registro del día";}
+    }
   }
   function renderWorkDailyCalendar(){
     if(!workDailyRecords.length){$("workDayTable").innerHTML='<p class="empty">No hay jornadas generadas todavía.</p>';return;}
@@ -368,7 +442,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
       if(r.day_status==="optional_opening"){status="Apertura voluntaria";cls="optional";}
       return '<tr data-work-date="'+r.work_date+'" class="'+(selectedWorkDate===r.work_date?"selected":"")+'"><td>'+day+'</td><td style="text-transform:capitalize">'+weekday+'</td><td>'+workEscape(schedule)+'</td><td><span class="work-day-status '+cls+'">'+status+'</span></td></tr>';
     }).join("");
-    $("workDayTable").innerHTML='<table class="work-day-table"><thead><tr><th>Día</th><th>Semana</th><th>Horario previsto</th><th>Tipo de día</th></tr></thead><tbody>'+body+'</tbody></table>';
+    $("workDayTable").innerHTML='<table class="work-day-table"><thead><tr><th>Día</th><th>Día semana</th><th>Horario previsto</th><th>Tipo de día</th></tr></thead><tbody>'+body+'</tbody></table>';
     if(!selectedWorkDate||!rows.some(x=>x.work_date===selectedWorkDate))selectedWorkDate=rows[0]?.work_date||null;
     if(selectedWorkDate)renderWorkDayDetail(selectedWorkDate);
     $("workDayTable").querySelectorAll("tr[data-work-date]").forEach(tr=>tr.classList.toggle("selected",tr.dataset.workDate===selectedWorkDate));
@@ -384,6 +458,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     ]);
     const err=results.find(x=>x.error);if(err){$("workNotice").textContent="No se han podido cargar los datos laborales: "+err.error.message;return;}
     const profile=results[0].data,weeks=results[1].data||[],special=results[2].data||[],ledger=results[3].data||[];
+    workClockThreshold=Number(profile?.clock_threshold_minutes||10);
     $("workContract").textContent=profile?Math.floor(profile.weekly_contract_minutes/60)+" h":"30 h";
     $("workPersonalShift").textContent=profile?profile.personal_shift:"1";$("workWeeksCount").textContent=weeks.length||"—";
     const balance=ledger.reduce((a,x)=>a+Number(x.minutes_delta||0),0),prefix=balance>0?"+":balance<0?"−":"";
@@ -428,6 +503,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
   $("workMonthPrev").addEventListener("click",()=>{if(workCalendarMonth>0){workCalendarMonth--;renderWorkDailyCalendar();}});
   $("workMonthNext").addEventListener("click",()=>{if(workCalendarMonth<11){workCalendarMonth++;renderWorkDailyCalendar();}});
   $("workDayTable").addEventListener("click",e=>{const row=e.target.closest("tr[data-work-date]");if(!row)return;selectedWorkDate=row.dataset.workDate;renderWorkDailyCalendar();});
+  $("workDayDetail").addEventListener("click",e=>{const button=e.target.closest("#saveWorkDayRecord");if(button)saveWorkDayRecord(button.dataset.workDate);});
   $("setupWork2026").addEventListener("click",setupWorkCalendar2026);
 
   async function enterApp(user){
