@@ -815,7 +815,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     return " Te faltan "+missingText+" de margen.";
   }
   function routePairKey(a,b){
-    return (a.occurrenceId||a.id||a.starts_at)+"->"+(b.occurrenceId||b.id||b.starts_at);
+    return [a.occurrenceId||a.id||a.starts_at,b.occurrenceId||b.id||b.starts_at,a.ends_at,a.location_text||"",b.location_text||""].join("|");
   }
   function analyzeCompatibility(){
     const events=[...state.events].filter(ev=>!ev.is_all_day).sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
