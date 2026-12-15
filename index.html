@@ -23,8 +23,8 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
 .iconbtn{width:34px;height:34px;border:1px solid var(--line);border-radius:11px;background:white;color:#435148;font-size:18px}
 .weekdays,.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
 .view-tabs{display:flex;gap:5px;flex-wrap:wrap;margin:0 0 16px;padding:4px;background:#f3f6f3;border-radius:13px;width:max-content;max-width:100%}.view-tab{border:0;background:transparent;color:#68756d;border-radius:9px;padding:8px 13px;font-size:12px;font-weight:700}.view-tab.active{background:#fff;color:var(--green);box-shadow:0 2px 8px rgba(27,48,36,.08)}
-.agenda-list{display:grid;gap:10px}.agenda-day{border:1px solid var(--line);border-radius:14px;padding:13px;min-width:0}.agenda-day-head{font-weight:750;font-size:13px;margin-bottom:9px}.agenda-event{display:flex;gap:12px;align-items:flex-start;padding:9px 10px;border-radius:10px;background:#f8faf8;margin-top:6px;border-left:3px solid #8eaa96;cursor:pointer}.agenda-event.work{border-left-color:#7188b5}.agenda-event.sport{border-left-color:#d39b55}.agenda-event.travel{border-left-color:#9c7abd}.agenda-event.personal{border-left-color:#cc8790}.agenda-time{font-size:12px;font-weight:750;white-space:nowrap;color:#526058}.agenda-name{font-size:13px;font-weight:650}.agenda-meta{font-size:11px;color:var(--muted);margin-top:2px}
-.week-agenda{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}.week-col{min-height:180px;border:1px solid var(--line);border-radius:12px;padding:8px;min-width:0}.week-col.today{background:#f5faf6;border-color:#cfe0d3}.week-col-head{font-size:11px;font-weight:750;color:var(--muted);margin-bottom:8px}.week-event{display:block;width:100%;text-align:left;border:0;border-radius:7px;padding:6px;margin:5px 0;font-size:10px;line-height:1.3;background:#e6f1e9;color:#284b39;overflow-wrap:anywhere}.week-event.work{background:#e8edf8;color:#405985}.week-event.sport{background:#fff1df;color:#8a5a20}.week-event.travel{background:#f1eafa;color:#704d91}.week-event.personal{background:#fce9eb;color:#934d58}
+.agenda-list{display:grid;gap:10px}.agenda-day{border:1px solid var(--line);border-radius:14px;padding:13px;min-width:0}.agenda-day-head{font-weight:750;font-size:13px;margin-bottom:9px}.agenda-event{display:flex;gap:12px;align-items:flex-start;padding:9px 10px;border-radius:10px;background:#f8faf8;margin-top:6px;border-left:3px solid #8eaa96;cursor:pointer}.agenda-event.work{border-left-color:#7188b5}.agenda-event.sport{border-left-color:#d39b55}.agenda-event.travel{border-left-color:#9c7abd}.agenda-event.personal{border-left-color:#cc8790}.agenda-time{font-size:12px;font-weight:750;white-space:nowrap;color:#526058}.agenda-name{font-size:13px;font-weight:650}.agenda-meta{font-size:11px;color:var(--muted);margin-top:2px}.agenda-duration{font-size:10px;color:#77817b;margin-top:3px;font-weight:650}
+.week-agenda{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}.week-col{min-height:180px;border:1px solid var(--line);border-radius:12px;padding:8px;min-width:0}.week-col.today{background:#f5faf6;border-color:#cfe0d3}.week-col-head{font-size:11px;font-weight:750;color:var(--muted);margin-bottom:8px}.week-event{display:block;width:100%;text-align:left;border:0;border-radius:7px;padding:6px;margin:5px 0;font-size:10px;line-height:1.3;background:#e6f1e9;color:#284b39;overflow-wrap:anywhere}.week-event.work{background:#e8edf8;color:#405985}.week-event.sport{background:#fff1df;color:#8a5a20}.week-event.travel{background:#f1eafa;color:#704d91}.week-event.personal{background:#fce9eb;color:#934d58}.week-event small{display:block;opacity:.78;font-size:9px;margin-top:3px}
 .year-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.year-month{border:1px solid var(--line);border-radius:14px;padding:12px;min-width:0}.year-month-title{font-size:13px;font-weight:750;margin-bottom:8px;text-transform:capitalize}.mini-days{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}.mini-day{border:0;background:transparent;border-radius:6px;padding:5px 0;font-size:10px;color:#526058;position:relative}.mini-day.has-events:after{content:"";position:absolute;bottom:1px;left:50%;width:3px;height:3px;border-radius:50%;background:var(--green);transform:translateX(-50%)}.mini-day.today{background:var(--green);color:white}.mini-day.blank{pointer-events:none}
 .view-hidden{display:none!important}
 .weekday{text-align:center;color:#99a29c;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;padding:8px 0}
@@ -32,7 +32,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
 .day:hover{background:#f8faf8;border-color:var(--line)}.day.outside{opacity:.35}.day.today .daynum{background:var(--green);color:#fff}
 .daynum{width:27px;height:27px;display:grid;place-items:center;border-radius:50%;font-size:12px;font-weight:650;margin-bottom:5px}
 .event-chip{display:block;width:100%;border:0;text-align:left;border-radius:6px;padding:4px 5px;margin:3px 0;font-size:10px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#284b39;background:#e6f1e9}
-.event-chip.work{background:#e8edf8;color:#405985}.event-chip.sport{background:#fff1df;color:#8a5a20}.event-chip.travel{background:#f1eafa;color:#704d91}.event-chip.personal{background:#fce9eb;color:#934d58}.event-chip.other{background:#edf0ee;color:#526058}
+.event-chip.work{background:#e8edf8;color:#405985}.event-chip.sport{background:#fff1df;color:#8a5a20}.event-chip.travel{background:#f1eafa;color:#704d91}.event-chip.personal{background:#fce9eb;color:#934d58}.event-chip.other{background:#edf0ee;color:#526058}.event-chip{white-space:normal;text-overflow:clip;line-height:1.2}
 .more{font-size:10px;color:var(--muted);padding-left:4px}
 .side{display:grid;gap:18px}.side-panel{padding:20px}.side-title{font-weight:720;font-size:16px;margin:0 0 13px;letter-spacing:-.02em}
 .statline{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:13px;padding:9px 0;border-bottom:1px solid var(--line)}.statline:last-child{border:0}
@@ -184,6 +184,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     </section>
     <aside class="side">
       <section class="panel side-panel"><h2 id="sidePeriodTitle" class="side-title">Este mes</h2><div class="statline"><span>Eventos en el periodo</span><strong id="monthCount">0</strong></div><div class="statline"><span>Días con actividad</span><strong id="activeDays">0</strong></div><div class="statline"><span>Próximo evento</span><strong id="nextDate">—</strong></div></section>
+      <section class="panel side-panel"><h2 class="side-title">Compatibilidad de horarios</h2><div id="compatibilitySummary" class="empty">Analizando tus compromisos…</div><div id="compatibilityList"></div></section>
       <section class="panel side-panel"><h2 class="side-title">Próximos eventos</h2><div id="upcomingList"></div></section>
     </aside>
   </main>
@@ -270,7 +271,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
         <div class="field full"><label for="eventTitle">Título</label><input id="eventTitle" maxlength="160" required placeholder="Ej. Reunión de equipo"></div>
         <div class="field"><label for="eventDate">Fecha</label><input id="eventDate" type="date" required></div>
         <div class="field"><label for="eventCategory">Categoría</label><select id="eventCategory"><option>Trabajo</option><option>Deporte</option><option>Eventos y planes</option><option>Citas personales</option><option>Viajes</option><option>Otros</option></select></div>
-        <div class="field full"><div class="time-row"><div><label for="eventStart">Empieza</label><input id="eventStart" type="time" value="09:00" required></div><div><label for="eventEnd">Termina</label><input id="eventEnd" type="time" value="10:00" required></div></div></div>
+        <div class="field full"><div class="time-row"><div><label for="eventStart">Empieza</label><input id="eventStart" type="time" value="09:00" required></div><div><label for="eventEnd">Termina</label><input id="eventEnd" type="time" value="10:00" required></div></div><div id="eventDurationPreview" class="work-clock-result" style="margin-top:8px">Duración: 1 hora</div></div>
         <div class="field full"><label for="eventLocation">Ubicación (opcional)</label><input id="eventLocation" maxlength="500" placeholder="Dirección o lugar"></div>
         <div class="field"><label for="prepMinutes">Preparación (min)</label><input id="prepMinutes" type="number" min="0" max="1440" value="0"></div>
         <div class="field"><label for="travelBefore">Desplazamiento antes (min)</label><input id="travelBefore" type="number" min="0" max="1440" value="0"></div>
@@ -785,6 +786,50 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     }
     return result.sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
   }
+  function durationMinutes(startValue,endValue){
+    const minutes=Math.max(0,Math.round((new Date(endValue)-new Date(startValue))/60000));
+    const hours=Math.floor(minutes/60),rest=minutes%60;
+    if(hours&&rest)return hours+" h "+rest+" min";
+    if(hours)return hours+" h";
+    return rest+" min";
+  }
+  function eventDuration(ev){return durationMinutes(ev.starts_at,ev.ends_at);}
+  function eventTimeRange(ev){return fmtTime.format(new Date(ev.starts_at))+"–"+fmtTime.format(new Date(ev.ends_at));}
+  function eventMargins(ev){
+    const prep=Number(ev.preparation_minutes)||0;
+    const before=Number(ev.travel_before_minutes)||0;
+    const after=Number(ev.travel_after_minutes)||0;
+    return {before:prep+before,after:after};
+  }
+  function analyzeCompatibility(){
+    const events=[...state.events].filter(ev=>!ev.is_all_day).sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
+    const conflicts=[];
+    for(let i=0;i<events.length;i++){
+      for(let j=i+1;j<events.length;j++){
+        const a=events[i],b=events[j],aStart=new Date(a.starts_at).getTime(),aEnd=new Date(a.ends_at).getTime(),bStart=new Date(b.starts_at).getTime(),bEnd=new Date(b.ends_at).getTime();
+        if(localISODate(new Date(a.starts_at))!==localISODate(new Date(b.starts_at)))continue;
+        if(a.isWorkShift&&b.isWorkShift)continue;
+        const am=eventMargins(a),bm=eventMargins(b),requiredGap=am.after+bm.before;
+        if(bStart<aEnd){
+          conflicts.push({level:"incompatible",a,b,detail:"Los horarios se solapan "+durationMinutes(new Date(Math.max(aStart,bStart)).toISOString(),new Date(Math.min(aEnd,bEnd)).toISOString())+"."});
+        }else{
+          const gap=Math.round((bStart-aEnd)/60000);
+          if(requiredGap>0&&gap<requiredGap)conflicts.push({level:"adjusted",a,b,detail:"Hay "+durationMinutes(aEnd,bStart)+" entre ambos, pero los márgenes indicados requieren "+durationMinutes(new Date(0).toISOString(),new Date(requiredGap*60000).toISOString())+"."});
+        }
+      }
+    }
+    return conflicts;
+  }
+  function renderCompatibility(){
+    const summary=$("compatibilitySummary"),list=$("compatibilityList");if(!summary||!list)return;
+    const conflicts=analyzeCompatibility(),hard=conflicts.filter(x=>x.level==="incompatible").length,adjusted=conflicts.filter(x=>x.level==="adjusted").length;
+    summary.innerHTML=conflicts.length?'<strong style="color:#a34843">'+hard+' incompatibles</strong> · <strong style="color:#a66a25">'+adjusted+' ajustados</strong> en el periodo visible.':'<span style="color:#25634b;font-weight:700">Sin conflictos detectados</span><div style="font-size:11px;color:var(--muted);margin-top:4px">Los turnos laborales también están incluidos.';
+    list.innerHTML=conflicts.slice(0,8).map(c=>{
+      const aName=c.a.isWorkShift?"Trabajo":c.a.title,bName=c.b.isWorkShift?"Trabajo":c.b.title;
+      const date=new Date(c.a.starts_at).toLocaleDateString("es-ES",{weekday:"short",day:"numeric",month:"short"});
+      return '<div style="padding:10px 0;border-top:1px solid var(--line)"><div style="font-size:12px;font-weight:750;color:'+(c.level==="incompatible"?"#a34843":"#a66a25")+'">'+(c.level==="incompatible"?"Incompatible":"Ajustado")+' · '+date+'</div><div style="font-size:12px;margin-top:3px">'+esc(aName)+' ('+eventTimeRange(c.a)+') ↔ '+esc(bName)+' ('+eventTimeRange(c.b)+')</div><div style="font-size:11px;color:var(--muted);margin-top:3px">'+esc(c.detail)+'</div></div>';
+    }).join("")+(conflicts.length>8?'<div class="empty">Y '+(conflicts.length-8)+' conflictos más.</div>':"");
+  }
   function render(){
     const y=state.currentDate.getFullYear(),m=state.currentDate.getMonth();
     const weekStart=new Date(state.currentDate);weekStart.setDate(weekStart.getDate()-((weekStart.getDay()+6)%7));
@@ -797,23 +842,23 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     const today=localISODate(new Date());
     if(state.view==="month"){
       const first=new Date(y,m,1),offset=(first.getDay()+6)%7,gridStart=new Date(first);gridStart.setDate(first.getDate()-offset);const dayHtml=[];
-      for(let i=0;i<42;i++){const d=new Date(gridStart);d.setDate(gridStart.getDate()+i);const key=localISODate(d),items=state.events.filter(ev=>localISODate(new Date(ev.starts_at))===key);const chips=items.slice(0,3).map(ev=>ev.isWorkShift?`<button class="event-chip work" data-work-date="${ev.workDate}" title="Abrir horario laboral">${esc(fmtTime.format(new Date(ev.starts_at)))} Trabajo</button>`:`<button class="event-chip ${categoryClass(ev.category)}" data-event="${ev.occurrenceId||ev.id}" title="${esc(ev.title)}">${esc(fmtTime.format(new Date(ev.starts_at)))} ${esc(ev.title)}</button>`).join("");dayHtml.push(`<div class="day ${d.getMonth()!==m?"outside":""} ${key===today?"today":""}" data-date="${key}"><div class="daynum">${d.getDate()}</div>${chips}${items.length>3?`<div class="more">+${items.length-3} más</div>`:""}</div>`);}
+      for(let i=0;i<42;i++){const d=new Date(gridStart);d.setDate(gridStart.getDate()+i);const key=localISODate(d),items=state.events.filter(ev=>localISODate(new Date(ev.starts_at))===key);const chips=items.slice(0,3).map(ev=>{const label=eventTimeRange(ev)+" · "+eventDuration(ev);return ev.isWorkShift?`<button class="event-chip work" data-work-date="${ev.workDate}" title="${label} · Trabajo">${label}<br>Trabajo</button>`:`<button class="event-chip ${categoryClass(ev.category)}" data-event="${ev.occurrenceId||ev.id}" title="${esc(ev.title)} · ${label}">${label}<br>${esc(ev.title)}</button>`;}).join("");dayHtml.push(`<div class="day ${d.getMonth()!==m?"outside":""} ${key===today?"today":""}" data-date="${key}"><div class="daynum">${d.getDate()}</div>${chips}${items.length>3?`<div class="more">+${items.length-3} más</div>`:""}</div>`);}
       $("calendarDays").innerHTML=dayHtml.join("");
       $("calendarDays").querySelectorAll(".day").forEach(el=>el.addEventListener("click",e=>{if(e.target.closest(".event-chip"))return;openModal(null,el.dataset.date);}));
       $("calendarDays").querySelectorAll(".event-chip[data-event]").forEach(el=>el.addEventListener("click",e=>{e.stopPropagation();openModal(el.dataset.event);}));
       $("calendarDays").querySelectorAll(".event-chip[data-work-date]").forEach(el=>el.addEventListener("click",e=>{e.stopPropagation();openWorkDayFromAgenda(el.dataset.workDate);}));
     }
     if(state.view==="week"){
-      const cols=[];for(let i=0;i<7;i++){const d=new Date(weekStart);d.setDate(d.getDate()+i);const key=localISODate(d),items=state.events.filter(ev=>localISODate(new Date(ev.starts_at))===key);cols.push(`<div class="week-col ${key===today?"today":""}"><div class="week-col-head">${d.toLocaleDateString("es-ES",{weekday:"short",day:"numeric",month:"short"})}</div>${items.length?items.map(ev=>ev.isWorkShift?`<button class="week-event work" data-work-date="${ev.workDate}"><strong>${fmtTime.format(new Date(ev.starts_at))}</strong><br>Trabajo</button>`:`<button class="week-event ${categoryClass(ev.category)}" data-event="${ev.occurrenceId||ev.id}"><strong>${fmtTime.format(new Date(ev.starts_at))}</strong><br>${esc(ev.title)}</button>`).join(""):`<button class="week-event" data-date="${key}">＋ Añadir</button>`}</div>`);}$("weekView").innerHTML=`<div class="week-agenda">${cols.join("")}</div>`;
+      const cols=[];for(let i=0;i<7;i++){const d=new Date(weekStart);d.setDate(d.getDate()+i);const key=localISODate(d),items=state.events.filter(ev=>localISODate(new Date(ev.starts_at))===key);cols.push(`<div class="week-col ${key===today?"today":""}"><div class="week-col-head">${d.toLocaleDateString("es-ES",{weekday:"short",day:"numeric",month:"short"})}</div>${items.length?items.map(ev=>ev.isWorkShift?`<button class="week-event work" data-work-date="${ev.workDate}"><strong>${eventTimeRange(ev)}</strong><br>Trabajo<small>${eventDuration(ev)}</small></button>`:`<button class="week-event ${categoryClass(ev.category)}" data-event="${ev.occurrenceId||ev.id}"><strong>${eventTimeRange(ev)}</strong><br>${esc(ev.title)}<small>${eventDuration(ev)}</small></button>`).join(""):`<button class="week-event" data-date="${key}">＋ Añadir</button>`}</div>`);}$("weekView").innerHTML=`<div class="week-agenda">${cols.join("")}</div>`;
       $("weekView").querySelectorAll("[data-event]").forEach(el=>el.addEventListener("click",()=>openModal(el.dataset.event)));$("weekView").querySelectorAll("[data-work-date]").forEach(el=>el.addEventListener("click",()=>openWorkDayFromAgenda(el.dataset.workDate)));$("weekView").querySelectorAll("[data-date]").forEach(el=>el.addEventListener("click",()=>openModal(null,el.dataset.date)));
     }
     if(state.view==="day"){
-      const key=localISODate(state.currentDate),items=state.events.filter(ev=>localISODate(new Date(ev.starts_at))===key);$("dayView").innerHTML=items.length?`<div class="agenda-list">${items.map(ev=>{const d=new Date(ev.starts_at),en=new Date(ev.ends_at);return ev.isWorkShift?`<div class="agenda-event work" data-work-date="${ev.workDate}"><div class="agenda-time">${fmtTime.format(d)}–${fmtTime.format(en)}</div><div><div class="agenda-name">Trabajo</div><div class="agenda-meta">Horario laboral previsto</div></div></div>`:`<div class="agenda-event ${categoryClass(ev.category)}" data-event="${ev.occurrenceId||ev.id}"><div class="agenda-time">${fmtTime.format(d)}–${fmtTime.format(en)}</div><div><div class="agenda-name">${esc(ev.title)}</div><div class="agenda-meta">${esc(ev.category||"Otros")}${ev.location_text?" · "+esc(ev.location_text):""}</div></div></div>`;}).join("")}</div>`:`<div class="empty">No tienes eventos para este día. Pulsa «Nuevo evento» para añadir uno.</div>`;$("dayView").querySelectorAll("[data-event]").forEach(el=>el.addEventListener("click",()=>openModal(el.dataset.event)));$("dayView").querySelectorAll("[data-work-date]").forEach(el=>el.addEventListener("click",()=>openWorkDayFromAgenda(el.dataset.workDate)));
+      const key=localISODate(state.currentDate),items=state.events.filter(ev=>localISODate(new Date(ev.starts_at))===key);$("dayView").innerHTML=items.length?`<div class="agenda-list">${items.map(ev=>{const d=new Date(ev.starts_at),en=new Date(ev.ends_at);return ev.isWorkShift?`<div class="agenda-event work" data-work-date="${ev.workDate}"><div class="agenda-time">${fmtTime.format(d)}–${fmtTime.format(en)}</div><div><div class="agenda-name">Trabajo</div><div class="agenda-meta">Horario laboral previsto</div><div class="agenda-duration">${eventDuration(ev)}</div></div></div>`:`<div class="agenda-event ${categoryClass(ev.category)}" data-event="${ev.occurrenceId||ev.id}"><div class="agenda-time">${eventTimeRange(ev)}</div><div><div class="agenda-name">${esc(ev.title)}</div><div class="agenda-meta">${esc(ev.category||"Otros")}${ev.location_text?" · "+esc(ev.location_text):""}</div><div class="agenda-duration">${eventDuration(ev)}</div></div></div>`;}).join("")}</div>`:`<div class="empty">No tienes eventos para este día. Pulsa «Nuevo evento» para añadir uno.</div>`;$("dayView").querySelectorAll("[data-event]").forEach(el=>el.addEventListener("click",()=>openModal(el.dataset.event)));$("dayView").querySelectorAll("[data-work-date]").forEach(el=>el.addEventListener("click",()=>openWorkDayFromAgenda(el.dataset.workDate)));
     }
     if(state.view==="year"){
       const months=[];for(let mi=0;mi<12;mi++){const first=new Date(y,mi,1),offset=(first.getDay()+6)%7,days=new Date(y,mi+1,0).getDate(),cells=[];for(let j=0;j<offset;j++)cells.push('<span class="mini-day blank"></span>');for(let n=1;n<=days;n++){const d=new Date(y,mi,n),key=localISODate(d),has=state.events.some(ev=>localISODate(new Date(ev.starts_at))===key);cells.push(`<button class="mini-day ${has?"has-events":""} ${key===today?"today":""}" data-date="${key}">${n}</button>`);}months.push(`<div class="year-month"><div class="year-month-title">${first.toLocaleDateString("es-ES",{month:"long"})}</div><div class="mini-days">${cells.join("")}</div></div>`);}$("yearView").innerHTML=`<div class="year-grid">${months.join("")}</div>`;$("yearView").querySelectorAll("[data-date]").forEach(el=>el.addEventListener("click",()=>{state.currentDate=new Date(el.dataset.date+"T12:00:00");state.month=new Date(state.currentDate.getFullYear(),state.currentDate.getMonth(),1);state.view="day";loadEvents();}));
     }
-    const sorted=[...state.events].sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));$("monthCount").textContent=state.events.length;$("activeDays").textContent=new Set(state.events.map(ev=>localISODate(new Date(ev.starts_at)))).size;const next=sorted.find(ev=>new Date(ev.ends_at)>=new Date());$("nextDate").textContent=next?fmtDay.format(new Date(next.starts_at)):"—";const upcoming=sorted.filter(ev=>new Date(ev.ends_at)>=new Date()).slice(0,5);$("upcomingList").innerHTML=upcoming.length?upcoming.map(ev=>{const d=new Date(ev.starts_at);return `<div class="upcoming-item"><div class="date-pill"><small>${d.toLocaleDateString("es-ES",{month:"short"})}</small>${d.getDate()}</div><div style="min-width:0"><div class="upcoming-title">${esc(ev.title)}</div><div class="upcoming-meta">${fmtTime.format(d)} · ${esc(ev.category||"Otros")}</div></div></div>`;}).join(""):`<div class="empty">No hay próximos eventos en este periodo.</div>`;
+    const sorted=[...state.events].sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));$("monthCount").textContent=state.events.length;$("activeDays").textContent=new Set(state.events.map(ev=>localISODate(new Date(ev.starts_at)))).size;const next=sorted.find(ev=>new Date(ev.ends_at)>=new Date());$("nextDate").textContent=next?fmtDay.format(new Date(next.starts_at)):"—";const upcoming=sorted.filter(ev=>new Date(ev.ends_at)>=new Date()).slice(0,5);$("upcomingList").innerHTML=upcoming.length?upcoming.map(ev=>{const d=new Date(ev.starts_at);return `<div class="upcoming-item"><div class="date-pill"><small>${d.toLocaleDateString("es-ES",{month:"short"})}</small>${d.getDate()}</div><div style="min-width:0"><div class="upcoming-title">${esc(ev.title)}</div><div class="upcoming-meta">${eventTimeRange(ev)} · ${eventDuration(ev)} · ${esc(ev.category||"Otros")}</div></div></div>`;}).join(""):`<div class="empty">No hay próximos eventos en este periodo.</div>`;renderCompatibility();
   }
   function categoryClass(cat){if(cat==="Trabajo")return"work";if(cat==="Deporte")return"sport";if(cat==="Viajes")return"travel";if(cat==="Citas personales")return"personal";return"other";}
   function changePeriod(direction){const d=new Date(state.currentDate);if(state.view==="year")d.setFullYear(d.getFullYear()+direction);else if(state.view==="week")d.setDate(d.getDate()+7*direction);else if(state.view==="day")d.setDate(d.getDate()+direction);else d.setMonth(d.getMonth()+direction);state.currentDate=d;state.month=new Date(d.getFullYear(),d.getMonth(),1);loadEvents();}
@@ -839,11 +884,19 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
       const rule=isRecurring?ev.recurrenceRule:state.recurrenceRules.find(r=>r.event_id===ev.id);
       if(rule){$("recurrenceFrequency").value=rule.frequency;$("recurrenceInterval").value=rule.interval_count||1;$("recurrenceEnd").value=rule.ends_on||"";$("recurrenceOptions").style.display="grid";if(rule.frequency==="weekly"){$("weeklyDaysField").style.display="block";const days=rule.rule?.weekdays||[new Date(rule.starts_on+"T12:00:00").getDay()];document.querySelectorAll("#weeklyDays input").forEach(c=>c.checked=days.includes(Number(c.value)));}}
     }else{$("eventDate").value=date||localISODate(state.currentDate||new Date());$("eventCategory").value="Trabajo";}
-    $("eventBackdrop").classList.add("open");$("eventTitle").focus();
+    updateEventDurationPreview();$("eventBackdrop").classList.add("open");$("eventTitle").focus();
   }
   function closeModal(){$("eventBackdrop").classList.remove("open");state.editingId=null;}
   $("closeModal").addEventListener("click",closeModal);$("cancelModal").addEventListener("click",closeModal);
   $("eventBackdrop").addEventListener("click",e=>{if(e.target===$("eventBackdrop"))closeModal();});
+  function updateEventDurationPreview(){
+    const date=$("eventDate").value,start=$("eventStart").value,end=$("eventEnd").value,box=$("eventDurationPreview");
+    if(!box)return;
+    if(!date||!start||!end){box.textContent="Indica inicio y finalización para calcular la duración.";return;}
+    const a=dateAtTime(date,start),b=dateAtTime(date,end);
+    box.textContent=b>a?"Duración del evento: "+durationMinutes(a.toISOString(),b.toISOString()):"La hora de finalización debe ser posterior al inicio.";
+  }
+  ["eventDate","eventStart","eventEnd"].forEach(id=>$(id).addEventListener("input",updateEventDurationPreview));
   $("recurrenceFrequency").addEventListener("change",()=>{const f=$("recurrenceFrequency").value;$("recurrenceOptions").style.display=f==="none"?"none":"grid";$("weeklyDaysField").style.display=f==="weekly"?"block":"none";});
   $("eventForm").addEventListener("submit",async e=>{
     e.preventDefault();if(state.busy)return;
