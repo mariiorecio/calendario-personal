@@ -901,7 +901,9 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
       const am=eventMargins(previous),bm=eventMargins(next),route=routeCache.get(routePairKey(previous,next));
       const routeMinutes=route&&Number.isFinite(route.durationSeconds)?Math.ceil(route.durationSeconds/60):0;
       const requiredGap=am.after+bm.before+routeMinutes,gap=Math.round((nextStart-previousEnd)/60000);
-      if(requiredGap>0&&gap<requiredGap){
+      if(routeMinutes>gap){
+        conflicts.push({level:"incompatible",a:previous,b:next,detail:"El desplazamiento estimado requiere "+durationMinutes(new Date(0).toISOString(),new Date(routeMinutes*60000).toISOString())+", pero solo hay "+durationMinutes(previous.ends_at,next.starts_at)+" disponibles. No llegarías a tiempo al siguiente compromiso."});
+      }else if(requiredGap>0&&gap<requiredGap){
         const routeNote=routeMinutes>0?" La ruta estimada añade "+durationMinutes(new Date(0).toISOString(),new Date(routeMinutes*60000).toISOString())+".":"";
         conflicts.push({level:"adjusted",a:previous,b:next,detail:"Hay "+durationMinutes(previous.ends_at,next.starts_at)+" entre ambos, pero los márgenes y el desplazamiento estimado requieren "+durationMinutes(new Date(0).toISOString(),new Date(requiredGap*60000).toISOString())+"."+routeNote+compatibilityAdvice(previous,next,gap,requiredGap)});
       }
