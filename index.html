@@ -1006,7 +1006,28 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
             route=data;routeCache.set(key,route);requests++;
           }catch(routeError){
             hasIncomplete=true;
-            rows.push({label:labelA+" → "+labelB,status:"incomplete",message:"No se pudo calcular: "+(routeError?.message||"error del servicio de rutas")});
+            let routeMessage=routeError?.message||"";
+            let providerStatus=null;
+            try{
+              const responseContext=routeError?.context;
+              if(responseContext&&typeof responseContext.clone==="function"){
+                const errorPayload=await responseContext.clone().json();
+                if(typeof errorPayload?.error==="string")routeMessage=errorPayload.error;
+                providerStatus=Number(errorPayload?.providerStatus)||null;
+              }
+            }catch{}
+            if(providerStatus===404){
+              routeMessage="Google Maps no ha encontrado una ruta para esas ubicaciones. Revisa cómo has escrito la dirección.";
+            }else if(providerStatus===429){
+              routeMessage="Se ha alcanzado el límite temporal de consultas de Google Maps. Inténtalo más tarde.";
+            }else if(providerStatus!==null&&providerStatus>=500){
+              routeMessage="El servicio de rutas no está disponible en este momento. Inténtalo más tarde.";
+            }else if(!routeMessage||/Edge Function returned a non-2xx status code/i.test(routeMessage)){
+              routeMessage="No se ha podido calcular esta ruta. Comprueba las ubicaciones o inténtalo de nuevo más tarde.";
+            }else if(/Google Maps|ruta|ubicaci[oó]n/i.test(routeMessage)===false){
+              routeMessage="No se ha podido calcular esta ruta. Comprueba las ubicaciones o inténtalo de nuevo más tarde.";
+            }
+            rows.push({label:labelA+" → "+labelB,status:"incomplete",message:"No calculada: "+routeMessage});
             continue;
           }
         }
