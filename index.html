@@ -872,26 +872,36 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
   function analyzeCompatibility(){
     const events=[...state.events].filter(ev=>!ev.is_all_day).sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
     const conflicts=[];
+    // Primero detectamos todos los solapamientos, también cuando cruzan medianoche.
     for(let i=0;i<events.length;i++){
       for(let j=i+1;j<events.length;j++){
         const a=events[i],b=events[j],aStart=new Date(a.starts_at).getTime(),aEnd=new Date(a.ends_at).getTime(),bStart=new Date(b.starts_at).getTime(),bEnd=new Date(b.ends_at).getTime();
-        if(localISODate(new Date(a.starts_at))!==localISODate(new Date(b.starts_at)))continue;
+        if(bStart>=aEnd)break;
         if(a.isWorkShift&&b.isWorkShift)continue;
-        const am=eventMargins(a),bm=eventMargins(b),route=routeCache.get(routePairKey(a,b));
-        const routeMinutes=route&&Number.isFinite(route.durationSeconds)?Math.ceil(route.durationSeconds/60):0;
-        const requiredGap=am.after+bm.before+routeMinutes;
-        if(bStart<aEnd){
-          conflicts.push({level:"incompatible",a,b,detail:"Los horarios se solapan "+durationMinutes(new Date(Math.max(aStart,bStart)).toISOString(),new Date(Math.min(aEnd,bEnd)).toISOString())+"."});
-        }else{
-          const gap=Math.round((bStart-aEnd)/60000);
-          if(requiredGap>0&&gap<requiredGap){
-            const routeNote=routeMinutes>0?" La ruta estimada añade "+durationMinutes(new Date(0).toISOString(),new Date(routeMinutes*60000).toISOString())+".":"";
-            conflicts.push({level:"adjusted",a,b,detail:"Hay "+durationMinutes(aEnd,bStart)+" entre ambos, pero los márgenes y el desplazamiento estimado requieren "+durationMinutes(new Date(0).toISOString(),new Date(requiredGap*60000).toISOString())+"."+routeNote+compatibilityAdvice(a,b,gap,requiredGap)});
-          }
-        }
+        const overlapStart=Math.max(aStart,bStart),overlapEnd=Math.min(aEnd,bEnd);
+        if(overlapEnd>overlapStart)conflicts.push({level:"incompatible",a,b,detail:"Los horarios se solapan "+durationMinutes(new Date(overlapStart).toISOString(),new Date(overlapEnd).toISOString())+"."});
       }
     }
-    return conflicts;
+    // Para márgenes y rutas usamos la secuencia real: el compromiso que termina más tarde
+    // es el origen del siguiente trayecto posible, aunque haya eventos solapados intermedios.
+    let previous=null;
+    for(const next of events){
+      if(!previous){previous=next;continue;}
+      const previousEnd=new Date(previous.ends_at).getTime(),nextStart=new Date(next.starts_at).getTime(),nextEnd=new Date(next.ends_at).getTime();
+      if(nextStart<previousEnd){
+        if(nextEnd>previousEnd)previous=next;
+        continue;
+      }
+      const am=eventMargins(previous),bm=eventMargins(next),route=routeCache.get(routePairKey(previous,next));
+      const routeMinutes=route&&Number.isFinite(route.durationSeconds)?Math.ceil(route.durationSeconds/60):0;
+      const requiredGap=am.after+bm.before+routeMinutes,gap=Math.round((nextStart-previousEnd)/60000);
+      if(requiredGap>0&&gap<requiredGap){
+        const routeNote=routeMinutes>0?" La ruta estimada añade "+durationMinutes(new Date(0).toISOString(),new Date(routeMinutes*60000).toISOString())+".":"";
+        conflicts.push({level:"adjusted",a:previous,b:next,detail:"Hay "+durationMinutes(previous.ends_at,next.starts_at)+" entre ambos, pero los márgenes y el desplazamiento estimado requieren "+durationMinutes(new Date(0).toISOString(),new Date(requiredGap*60000).toISOString())+"."+routeNote+compatibilityAdvice(previous,next,gap,requiredGap)});
+      }
+      previous=next;
+    }
+    return conflicts.sort((a,b)=>new Date(a.a.starts_at)-new Date(b.a.starts_at));
   }
   function routeAnalysisSignature(){
     return [...state.events].filter(ev=>!ev.is_all_day).sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at)).map(ev=>[
@@ -900,12 +910,13 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
   }
   function routeCandidates(){
     const events=[...state.events].filter(ev=>!ev.is_all_day).sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
-    const pairs=[];
-    for(let i=0;i<events.length-1;i++){
-      const a=events[i],b=events[i+1];
-      if(localISODate(new Date(a.starts_at))!==localISODate(new Date(b.starts_at)))continue;
-      if(new Date(b.starts_at)<=new Date(a.ends_at))continue;
-      pairs.push({a,b,key:routePairKey(a,b)});
+    const pairs=[];let previous=null;
+    for(const next of events){
+      if(!previous){previous=next;continue;}
+      const previousEnd=new Date(previous.ends_at).getTime(),nextStart=new Date(next.starts_at).getTime(),nextEnd=new Date(next.ends_at).getTime();
+      if(nextStart<previousEnd){if(nextEnd>previousEnd)previous=next;continue;}
+      pairs.push({a:previous,b:next,key:routePairKey(previous,next)});
+      previous=next;
     }
     return pairs;
   }
