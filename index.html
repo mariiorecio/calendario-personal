@@ -964,7 +964,10 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     summary.innerHTML='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><strong style="font-size:22px;color:#a34843">'+hard+'</strong><div style="font-size:11px;color:var(--muted)">Incompatibles</div></div><div><strong style="font-size:22px;color:#a66a25">'+adjusted+'</strong><div style="font-size:11px;color:var(--muted)">Ajustados</div></div></div><div style="font-size:11px;color:var(--muted);margin-top:8px">'+(routeInfo.status==="complete"?(hard||adjusted?"Revisión de rutas completada.":"Sin conflictos detectados."):"La compatibilidad no se considera confirmada hasta verificar todas las rutas.")+'</div>';
     const items=[];
     conflicts.forEach(c=>items.push({date:localISODate(new Date(c.a.starts_at)),title:(c.level==="incompatible"?"Incompatible":"Ajustado")+" · "+(c.a.isWorkShift?"Trabajo":c.a.title)+" → "+(c.b.isWorkShift?"Trabajo":c.b.title),meta:eventTimeRange(c.a)+" → "+eventTimeRange(c.b),message:c.detail,status:c.level}));
-    (routeInfo.rows||[]).forEach(r=>items.push({date:r.date||localISODate(state.currentDate),title:(r.status==="incomplete"?"Sin verificar · ":r.status==="pending"?"Pendiente · ":"")+r.label,meta:"Desplazamiento",message:r.message,status:r.status}));
+    (routeInfo.rows||[]).forEach(r=>{
+      const prefix=r.status==="incomplete"?"Sin verificar · ":r.status==="pending"?"Pendiente · ":r.status==="compatible"?"Compatible · ":r.status==="adjusted"?"Ajustado · ":r.status==="incompatible"?"Incompatible · ":"";
+      items.push({date:r.date||localISODate(state.currentDate),title:prefix+r.label,meta:"Desplazamiento",message:r.message,status:r.status});
+    });
     items.sort((a,b)=>a.date.localeCompare(b.date));
     const groups=new Map();
     items.forEach(item=>{const d=new Date(item.date+"T12:00:00"),key=state.view==="year"?String(d.getMonth()):"period";if(!groups.has(key))groups.set(key,[]);groups.get(key).push(item);});
@@ -981,7 +984,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     else detailBox.innerHTML=groupHtml.join("");
   }
   function analysisItemHtml(item){
-    const color=item.status==="incompatible"?"#a34843":item.status==="adjusted"?"#a66a25":item.status==="complete"?"#25634b":item.status==="pending"?"#a66a25":"#687783";
+    const color=item.status==="incompatible"?"#a34843":item.status==="adjusted"?"#a66a25":item.status==="compatible"||item.status==="complete"?"#25634b":item.status==="pending"?"#a66a25":"#687783";
     const date=new Date(item.date+"T12:00:00").toLocaleDateString("es-ES",{weekday:"short",day:"numeric",month:"short"});
     return '<article class="analysis-item"><div class="analysis-item-title" style="color:'+color+'">'+esc(item.title)+'</div><div class="analysis-item-meta">'+date+' · '+esc(item.meta||"")+'</div><div class="analysis-item-detail">'+esc(item.message||"")+'</div></article>';
   }
@@ -1000,19 +1003,19 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
         const labelA=a.isWorkShift?"Trabajo":a.title,labelB=b.isWorkShift?"Trabajo":b.title;
         if(!origin||!destination){
           hasIncomplete=true;
-          rows.push({label:labelA+" → "+labelB,date:localISODate(new Date(a.starts_at)),status:"incomplete",message:"No calculada: falta la ubicación de "+(!origin&&!destination?"ambos compromisos":!origin?"origen":"destino")+"."});
+          rows.push({key,label:labelA+" → "+labelB,date:localISODate(new Date(a.starts_at)),status:"incomplete",message:"No calculada: falta la ubicación de "+(!origin&&!destination?"ambos compromisos":!origin?"origen":"destino")+"."});
           continue;
         }
         if(origin.toLocaleLowerCase("es")===destination.toLocaleLowerCase("es")){
           routeCache.set(key,{durationSeconds:0,distanceMeters:0,sameLocation:true,trafficAware:false});
-          rows.push({label:labelA+" → "+labelB,date:localISODate(new Date(a.starts_at)),status:"complete",message:"Misma ubicación; no se necesita desplazamiento."});
+          rows.push({key,label:labelA+" → "+labelB,date:localISODate(new Date(a.starts_at)),status:"complete",message:"Misma ubicación; no se necesita desplazamiento."});
           continue;
         }
         let route=routeCache.get(key);
         if(!route){
           if(requests>=90){
             hasPending=true;
-            rows.push({label:labelA+" → "+labelB,date:localISODate(new Date(a.starts_at)),status:"pending",message:"Pendiente: se ha alcanzado el límite preventivo de 90 consultas en este análisis. Quedan rutas sin verificar."});
+            rows.push({key,label:labelA+" → "+labelB,date:localISODate(new Date(a.starts_at)),status:"pending",message:"Pendiente: se ha alcanzado el límite preventivo de 90 consultas en este análisis. Quedan rutas sin verificar."});
             continue;
           }
           try{
@@ -1047,16 +1050,24 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
             }else if(/Google Maps|ruta|ubicaci[oó]n/i.test(routeMessage)===false){
               routeMessage="No se ha podido calcular esta ruta. Comprueba las ubicaciones o inténtalo de nuevo más tarde.";
             }
-            rows.push({label:labelA+" → "+labelB,date:localISODate(new Date(a.starts_at)),status:"incomplete",message:"No calculada: "+routeMessage});
+            rows.push({key,label:labelA+" → "+labelB,date:localISODate(new Date(a.starts_at)),status:"incomplete",message:"No calculada: "+routeMessage});
             continue;
           }
         }
         const mins=Math.ceil((route.durationSeconds||0)/60);
         const km=route.distanceMeters==null?"":(route.distanceMeters/1000).toLocaleString("es-ES",{maximumFractionDigits:1})+" km";
         const traffic=route.trafficAware?" · tráfico estimado incluido":" · sin estimación de tráfico";
-        rows.push({label:labelA+" → "+labelB,date:localISODate(new Date(a.starts_at)),status:"complete",message:"Trayecto: "+mins+" min"+(km?" · "+km:"")+traffic});
+        rows.push({key,label:labelA+" → "+labelB,date:localISODate(new Date(a.starts_at)),status:"complete",message:"Trayecto: "+mins+" min"+(km?" · "+km:"")+traffic});
       }
-      if(!rows.length)rows.push({label:"Sin rutas para calcular",date:localISODate(state.currentDate),status:"complete",message:"En este periodo no hay desplazamientos entre compromisos que necesiten cálculo."});
+      // Una ruta solo es compatible si también cabe en el intervalo real,
+      // incluyendo los márgenes de preparación y desplazamiento.
+      const conflictsByPair=new Map(analyzeCompatibility().map(conflict=>[routePairKey(conflict.a,conflict.b),conflict.level]));
+      rows.forEach(row=>{
+        if(row.status!=="complete")return;
+        const conflictLevel=row.key?conflictsByPair.get(row.key):null;
+        row.status=conflictLevel||"compatible";
+      });
+      if(!rows.length)rows.push({label:"Sin rutas para calcular",date:localISODate(state.currentDate),status:"compatible",message:"En este periodo no hay desplazamientos entre compromisos que necesiten cálculo."});
       const finalStatus=hasIncomplete?"incomplete":hasPending?"pending":"complete";
       const detail=finalStatus==="complete"
         ?"Todas las rutas necesarias se han calculado o se ha confirmado que los compromisos comparten ubicación."
