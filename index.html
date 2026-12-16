@@ -1014,10 +1014,11 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
             const departure=new Date(a.ends_at),now=new Date(),sevenDays=new Date(now.getTime()+7*86400000);
             const body={origin,destination};
             if(departure>now&&departure<=sevenDays)body.departureTime=departure.toISOString();
+            requests++;
             const {data,error}=await db.functions.invoke("calculate-route",{body});
             if(error)throw error;
             if(!data||data.error)throw new Error(data?.error||"Google Maps no ha devuelto una ruta.");
-            route=data;routeCache.set(key,route);requests++;
+            route=data;routeCache.set(key,route);
           }catch(routeError){
             hasIncomplete=true;
             let routeMessage=routeError?.message||"";
