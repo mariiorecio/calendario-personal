@@ -946,13 +946,13 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     routeAnalysis={signature,status:"calculating",rows:[],detail:"Estamos comprobando los desplazamientos."};
     box.textContent="Revisando los compromisos y calculando las rutas disponibles…";
     renderCompatibility();
-    const rows=[];let requests=0,complete=true;
+    const rows=[];let requests=0,hasIncomplete=false,hasPending=false;
     try{
       for(const {a,b,key} of pairs){
         const origin=String(a.location_text||"").trim(),destination=String(b.location_text||"").trim();
         const labelA=a.isWorkShift?"Trabajo":a.title,labelB=b.isWorkShift?"Trabajo":b.title;
         if(!origin||!destination){
-          complete=false;
+          hasIncomplete=true;
           rows.push({label:labelA+" → "+labelB,status:"incomplete",message:"No calculada: falta la ubicación de "+(!origin&&!destination?"ambos compromisos":!origin?"origen":"destino")+"."});
           continue;
         }
@@ -964,7 +964,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
         let route=routeCache.get(key);
         if(!route){
           if(requests>=5){
-            complete=false;
+            hasPending=true;
             rows.push({label:labelA+" → "+labelB,status:"pending",message:"Pendiente: se ha alcanzado el límite de 5 consultas por análisis para proteger la cuota de demostración."});
             continue;
           }
@@ -977,7 +977,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
             if(!data||data.error)throw new Error(data?.error||"Google Maps no ha devuelto una ruta.");
             route=data;routeCache.set(key,route);requests++;
           }catch(routeError){
-            complete=false;
+            hasIncomplete=true;
             rows.push({label:labelA+" → "+labelB,status:"incomplete",message:"No se pudo calcular: "+(routeError?.message||"error del servicio de rutas")});
             continue;
           }
@@ -988,12 +988,14 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
         rows.push({label:labelA+" → "+labelB,status:"complete",message:"Trayecto: "+mins+" min"+(km?" · "+km:"")+traffic});
       }
       if(!rows.length)rows.push({label:"Sin rutas para calcular",status:"complete",message:"En este periodo no hay dos compromisos consecutivos del mismo día que requieran revisar un desplazamiento."});
-      const finalStatus=complete?"complete":"incomplete";
-      const detail=complete
+      const finalStatus=hasIncomplete?"incomplete":hasPending?"pending":"complete";
+      const detail=finalStatus==="complete"
         ?"Todas las rutas necesarias se han calculado o se ha confirmado que los compromisos comparten ubicación."
-        :"Hay desplazamientos que no se han podido comprobar. Revisa las ubicaciones, los errores o las rutas pendientes que aparecen abajo.";
+        :finalStatus==="pending"
+          ?"Quedan rutas pendientes porque se ha alcanzado el límite de consultas de esta sesión. Puedes volver a calcularlas más tarde."
+          :"Hay desplazamientos que no se han podido comprobar. Revisa las ubicaciones o los errores que aparecen abajo.";
       routeAnalysis={signature,status:finalStatus,rows,detail};
-      box.innerHTML=rows.map(r=>'<div style="padding:8px 0;border-top:1px solid var(--line)"><strong style="font-size:12px">'+esc(r.label)+'</strong><div style="font-size:11px;color:'+(r.status==="complete"?"var(--muted)":"#a34843")+'">'+esc(r.message)+'</div></div>').join("");
+      box.innerHTML=rows.map(r=>'<div style="padding:8px 0;border-top:1px solid var(--line)"><strong style="font-size:12px">'+esc(r.label)+'</strong><div style="font-size:11px;color:'+(r.status==="complete"?"var(--muted)":r.status==="pending"?"#a66a25":"#a34843")+'">'+esc(r.message)+'</div></div>').join("");
       renderCompatibility();
     }finally{
       button.disabled=false;button.textContent=original;
