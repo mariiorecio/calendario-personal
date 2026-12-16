@@ -332,6 +332,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
   const $ = (id) => document.getElementById(id);
   const state = { user:null, month:new Date(new Date().getFullYear(),new Date().getMonth(),1), currentDate:new Date(), view:"month", events:[], rawEvents:[], recurrenceRules:[], exceptions:[], editingId:null, editingOccurrence:null, authMode:"login", busy:false };
   const routeCache = new Map();
+  const routeResultRows = new Map();
   let routeAnalysis = null;
   const categories = ["Trabajo","Deporte","Eventos y planes","Citas personales","Viajes","Otros"];
   const fmtMonth = new Intl.DateTimeFormat("es-ES",{month:"long",year:"numeric"});
@@ -941,11 +942,20 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     return pairs;
   }
   function routeStatusInfo(){
-    const signature=routeAnalysisSignature(),candidates=routeCandidates();
+    const candidates=routeCandidates(),signature=routeAnalysisSignature();
     if(!candidates.length)return {status:"complete",label:"Completo",detail:"No hay desplazamientos entre compromisos que necesiten cálculo en este periodo.",rows:[]};
-    if(!routeAnalysis||routeAnalysis.signature!==signature)return {status:"pending",label:"Pendiente",detail:"Todavía no se han comprobado todas las rutas de este periodo. Pulsa «Calcular desplazamientos».",rows:[]};
-    if(routeAnalysis.status==="calculating")return {status:"calculating",label:"En curso",detail:"Estamos comprobando los desplazamientos.",rows:routeAnalysis.rows||[]};
-    return {status:routeAnalysis.status,label:routeAnalysis.status==="complete"?"Completo":routeAnalysis.status==="incomplete"?"Incompleto":"Pendiente",detail:routeAnalysis.detail||"",rows:routeAnalysis.rows||[]};
+    if(routeAnalysis?.signature===signature&&routeAnalysis.status==="calculating")return {status:"calculating",label:"En curso",detail:"Estamos comprobando los desplazamientos.",rows:routeAnalysis.rows||[]};
+    const rows=candidates.map(({a,b,key})=>routeResultRows.get(key)||null);
+    const hasMissing=rows.some(row=>!row);
+    const hasIncomplete=rows.some(row=>row?.status==="incomplete");
+    const hasPending=rows.some(row=>row?.status==="pending");
+    const status=hasIncomplete?"incomplete":hasPending||hasMissing?"pending":"complete";
+    const detail=status==="complete"
+      ?"Todas las rutas de este periodo se han comprobado."
+      :status==="incomplete"
+        ?"Hay desplazamientos que no se han podido comprobar. Revisa las ubicaciones o los errores que aparecen abajo."
+        :"Todavía no se han comprobado todas las rutas de este periodo. Pulsa «Calcular desplazamientos».";
+    return {status,label:status==="complete"?"Completo":status==="incomplete"?"Incompleto":"Pendiente",detail,rows:rows.filter(Boolean)};
   }
   function renderRouteStatus(info){
     const colors={complete:"#25634b",pending:"#a66a25",incomplete:"#a34843",calculating:"#536b83"};
@@ -962,9 +972,15 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     $("analysisPeriodLabel").textContent=periodLabel;
     $("analysisStatusLabel").innerHTML=renderRouteStatus(routeInfo);
     summary.innerHTML='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><strong style="font-size:22px;color:#a34843">'+hard+'</strong><div style="font-size:11px;color:var(--muted)">Incompatibles</div></div><div><strong style="font-size:22px;color:#a66a25">'+adjusted+'</strong><div style="font-size:11px;color:var(--muted)">Ajustados</div></div></div><div style="font-size:11px;color:var(--muted);margin-top:8px">'+(routeInfo.status==="complete"?(hard||adjusted?"Revisión de rutas completada.":"Sin conflictos detectados."):"La compatibilidad no se considera confirmada hasta verificar todas las rutas.")+'</div>';
-    const items=[];
-    conflicts.forEach(c=>items.push({date:localISODate(new Date(c.a.starts_at)),title:(c.level==="incompatible"?"Incompatible":"Ajustado")+" · "+(c.a.isWorkShift?"Trabajo":c.a.title)+" → "+(c.b.isWorkShift?"Trabajo":c.b.title),meta:eventTimeRange(c.a)+" → "+eventTimeRange(c.b),message:c.detail,status:c.level}));
+    const items=[],routeRowsByKey=new Map((routeInfo.rows||[]).filter(r=>r.key).map(r=>[r.key,r]));
+    const conflictKeys=new Set();
+    conflicts.forEach(c=>{
+      const key=routePairKey(c.a,c.b),routeRow=routeRowsByKey.get(key);
+      conflictKeys.add(key);
+      items.push({date:localISODate(new Date(c.a.starts_at)),title:(c.level==="incompatible"?"Incompatible":"Ajustado")+" · "+(c.a.isWorkShift?"Trabajo":c.a.title)+" → "+(c.b.isWorkShift?"Trabajo":c.b.title),meta:eventTimeRange(c.a)+" → "+eventTimeRange(c.b),message:c.detail+(routeRow?.message?" · "+routeRow.message:""),status:c.level});
+    });
     (routeInfo.rows||[]).forEach(r=>{
+      if(r.key&&conflictKeys.has(r.key))return;
       const prefix=r.status==="incomplete"?"Sin verificar · ":r.status==="pending"?"Pendiente · ":r.status==="compatible"?"Compatible · ":r.status==="adjusted"?"Ajustado · ":r.status==="incompatible"?"Incompatible · ":"";
       items.push({date:r.date||localISODate(state.currentDate),title:prefix+r.label,meta:"Desplazamiento",message:r.message,status:r.status});
     });
@@ -1068,6 +1084,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
         row.status=conflictLevel||"compatible";
       });
       if(!rows.length)rows.push({label:"Sin rutas para calcular",date:localISODate(state.currentDate),status:"compatible",message:"En este periodo no hay desplazamientos entre compromisos que necesiten cálculo."});
+      rows.forEach(row=>{if(row.key)routeResultRows.set(row.key,row);});
       const finalStatus=hasIncomplete?"incomplete":hasPending?"pending":"complete";
       const detail=finalStatus==="complete"
         ?"Todas las rutas necesarias se han calculado o se ha confirmado que los compromisos comparten ubicación."
