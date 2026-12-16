@@ -36,6 +36,8 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
 .event-chip.work{background:#e8edf8;color:#405985}.event-chip.sport{background:#fff1df;color:#8a5a20}.event-chip.travel{background:#f1eafa;color:#704d91}.event-chip.personal{background:#fce9eb;color:#934d58}.event-chip.other{background:#edf0ee;color:#526058}.event-chip{white-space:normal;text-overflow:clip;line-height:1.2}
 .more{font-size:10px;color:var(--muted);padding-left:4px}
 .side{display:grid;gap:18px}.side-panel{padding:20px}.side-title{font-weight:720;font-size:16px;margin:0 0 13px;letter-spacing:-.02em}
+.analysis-panel{margin-top:20px;padding:20px}.analysis-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}.analysis-scroll{max-height:520px;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:14px;padding:14px;background:#fcfdfc}.analysis-group-title{font-size:13px;font-weight:800;text-transform:capitalize;margin:4px 0 10px;padding-bottom:7px;border-bottom:1px solid var(--line)}.analysis-item{padding:11px 0;border-bottom:1px solid var(--line)}.analysis-item:last-child{border-bottom:0}.analysis-item-title{font-size:13px;font-weight:750}.analysis-item-meta{font-size:11px;color:var(--muted);margin-top:3px}.analysis-item-detail{font-size:12px;line-height:1.5;margin-top:6px}.analysis-empty{font-size:13px;color:var(--muted);padding:14px 2px}
+@media(max-width:560px){.analysis-panel{padding:14px}.analysis-scroll{max-height:420px;padding:11px}}
 .statline{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:13px;padding:9px 0;border-bottom:1px solid var(--line)}.statline:last-child{border:0}
 .upcoming-item{padding:11px 0;border-bottom:1px solid var(--line);display:flex;gap:11px}.upcoming-item:last-child{border:0}
 .date-pill{width:42px;flex:none;border-radius:12px;background:#f1f5f1;display:grid;place-items:center;align-content:center;color:var(--green);font-weight:750;font-size:15px}.date-pill small{font-size:9px;text-transform:uppercase;letter-spacing:.08em}
@@ -185,12 +187,16 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     </section>
     <aside class="side">
       <section class="panel side-panel"><h2 id="sidePeriodTitle" class="side-title">Este mes</h2><div class="statline"><span>Eventos en el periodo</span><strong id="monthCount">0</strong></div><div class="statline"><span>Días con actividad</span><strong id="activeDays">0</strong></div><div class="statline"><span>Próximo evento</span><strong id="nextDate">—</strong></div></section>
-      <section class="panel side-panel"><h2 class="side-title">Compatibilidad de horarios</h2><div id="compatibilitySummary" class="empty">Analizando tus compromisos…</div><div id="compatibilityList"></div><div style="margin-top:12px"><button id="calculateRoutes" class="btn" type="button">Calcular desplazamientos</button><div id="routeResults" class="empty" style="margin-top:8px">Las rutas se calculan solo cuando pulses el botón. Necesitamos la ubicación de ambos compromisos.</div></div></section>
+      <section class="panel side-panel"><h2 class="side-title">Compatibilidad de horarios</h2><div id="compatibilitySummary" class="empty">Analizando tus compromisos…</div><div style="margin-top:12px"><button id="calculateRoutes" class="btn" type="button">Calcular desplazamientos</button></div></section>
       <section class="panel side-panel"><h2 class="side-title">Próximos eventos</h2><div id="upcomingList"></div></section>
     </aside>
   </main>
+  <section class="panel analysis-panel" aria-label="Análisis detallado de compatibilidad">
+    <div class="analysis-head"><div><h2 class="side-title" style="margin-bottom:4px">Análisis detallado</h2><div id="analysisPeriodLabel" class="sub" style="font-size:12px">Resultados del periodo seleccionado</div></div><div id="analysisStatusLabel"></div></div>
+    <div id="analysisDetail" class="analysis-scroll" tabindex="0" aria-label="Resultados detallados con desplazamiento independiente"><div class="analysis-empty">Pulsa «Calcular desplazamientos» para revisar las rutas y los márgenes de tus compromisos.</div></div>
+  </section>
 
-  <p class="footer-note">Sincronizado con tu cuenta · Zona horaria: Europe/Madrid</p>
+  <p class="footer-note>Sincronizado con tu cuenta · Zona horaria: Europe/Madrid</p>
   </div>
   <section id="workSection" class="work-view">
     <div class="work-page-head">
@@ -948,26 +954,34 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     return '<div style="font-size:12px;font-weight:750;color:'+color+';margin-top:7px">'+text+'</div><div style="font-size:11px;color:var(--muted);margin-top:3px">'+esc(info.detail)+'</div>';
   }
   function renderCompatibility(){
-    const summary=$("compatibilitySummary"),list=$("compatibilityList");if(!summary||!list)return;
+    const summary=$("compatibilitySummary"),detailBox=$("analysisDetail");
+    if(!summary||!detailBox)return;
     const conflicts=analyzeCompatibility(),hard=conflicts.filter(x=>x.level==="incompatible").length,adjusted=conflicts.filter(x=>x.level==="adjusted").length;
     const routeInfo=routeStatusInfo();
-    const conflictText=conflicts.length
-      ?'<strong style="color:#a34843">'+hard+' incompatibles</strong> · <strong style="color:#a66a25">'+adjusted+' ajustados</strong> en el periodo visible.'
-      :routeInfo.status==="complete"
-        ?'<span style="color:#25634b;font-weight:700">Sin conflictos de horario detectados</span>'
-        :'<span style="color:#a66a25;font-weight:700">Compatibilidad todavía sin confirmar</span>';
-    summary.innerHTML=conflictText+renderRouteStatus(routeInfo);
-    list.innerHTML=conflicts.slice(0,8).map(c=>{
-      const aName=c.a.isWorkShift?"Trabajo":c.a.title,bName=c.b.isWorkShift?"Trabajo":c.b.title;
-      const date=new Date(c.a.starts_at).toLocaleDateString("es-ES",{weekday:"short",day:"numeric",month:"short"});
-      return '<div style="padding:10px 0;border-top:1px solid var(--line)"><div style="font-size:12px;font-weight:750;color:'+(c.level==="incompatible"?"#a34843":"#a66a25")+'">'+(c.level==="incompatible"?"Incompatible":"Ajustado")+' · '+date+'</div><div style="font-size:12px;margin-top:3px">'+esc(aName)+' ('+eventTimeRange(c.a)+') ↔ '+esc(bName)+' ('+eventTimeRange(c.b)+')</div><div style="font-size:11px;color:var(--muted);margin-top:3px">'+esc(c.detail)+'</div></div>';
-    }).join("")+(conflicts.length>8?'<div class="empty">Y '+(conflicts.length-8)+' conflictos más.</div>':"");
-    const box=$("routeResults");
-    if(box&&routeInfo.status==="pending")box.textContent=routeInfo.detail;
-    else if(box&&routeInfo.status==="complete"&&!routeAnalysis)box.textContent=routeInfo.detail;
+    const periodLabel=state.view==="year"?"Año completo · "+state.currentDate.getFullYear():state.view==="week"?"Semana del "+fmtDay.format(visibleRange().start):state.view==="day"?"Día · "+fmtDay.format(state.currentDate):fmtMonth.format(state.month);
+    $("analysisPeriodLabel").textContent=periodLabel;
+    $("analysisStatusLabel").innerHTML=renderRouteStatus(routeInfo);
+    summary.innerHTML='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><strong style="font-size:22px;color:#a34843">'+hard+'</strong><div style="font-size:11px;color:var(--muted)">Incompatibles</div></div><div><strong style="font-size:22px;color:#a66a25">'+adjusted+'</strong><div style="font-size:11px;color:var(--muted)">Ajustados</div></div></div><div style="font-size:11px;color:var(--muted);margin-top:8px">'+(routeInfo.status==="complete"?(hard||adjusted?"Revisión de rutas completada.":"Sin conflictos detectados."):"La compatibilidad no se considera confirmada hasta verificar todas las rutas.")+'</div>';
+    const items=[];
+    conflicts.forEach(c=>items.push({date:localISODate(new Date(c.a.starts_at)),title:(c.level==="incompatible"?"Incompatible":"Ajustado")+" · "+(c.a.isWorkShift?"Trabajo":c.a.title)+" → "+(c.b.isWorkShift?"Trabajo":c.b.title),meta:eventTimeRange(c.a)+" → "+eventTimeRange(c.b),message:c.detail,status:c.level}));
+    (routeInfo.rows||[]).forEach(r=>items.push({date:r.date||localISODate(state.currentDate),title:r.label,meta:"Desplazamiento",message:r.message,status:r.status}));
+    items.sort((a,b)=>a.date.localeCompare(b.date));
+    const groups=new Map();
+    items.forEach(item=>{const d=new Date(item.date+"T12:00:00"),key=state.view==="year"?String(d.getMonth()):"period";if(!groups.has(key))groups.set(key,[]);groups.get(key).push(item);});
+    const groupHtml=[];
+    if(state.view==="year"){
+      for(let month=0;month<12;month++){const monthItems=groups.get(String(month))||[];if(!monthItems.length)continue;const heading=new Date(state.currentDate.getFullYear(),month,1).toLocaleDateString("es-ES",{month:"long"});groupHtml.push('<section><h3 class="analysis-group-title">'+heading+'</h3>'+monthItems.map(analysisItemHtml).join("")+'</section>');}
+    }else if(items.length){groupHtml.push(items.map(analysisItemHtml).join(""));}
+    if(!groupHtml.length)detailBox.innerHTML='<div class="analysis-empty">'+(routeInfo.status==="complete"?"No se han detectado incompatibilidades ni ajustes en este periodo.":"Todavía no hay resultados detallados. Pulsa «Calcular desplazamientos» para comprobar las rutas.")+'</div>';
+    else detailBox.innerHTML=groupHtml.join("");
+  }
+  function analysisItemHtml(item){
+    const color=item.status==="incompatible"?"#a34843":item.status==="adjusted"?"#a66a25":item.status==="complete"?"#25634b":item.status==="pending"?"#a66a25":"#a34843";
+    const date=new Date(item.date+"T12:00:00").toLocaleDateString("es-ES",{weekday:"short",day:"numeric",month:"short"});
+    return '<article class="analysis-item"><div class="analysis-item-title" style="color:'+color+'">'+esc(item.title)+'</div><div class="analysis-item-meta">'+date+' · '+esc(item.meta||"")+'</div><div class="analysis-item-detail">'+esc(item.message||"")+'</div></article>';
   }
   async function calculateVisibleRoutes(){
-    const button=$("calculateRoutes"),box=$("routeResults");
+    const button=$("calculateRoutes"),box=$("analysisDetail");
     if(!state.user||!button||!box)return;
     const original=button.textContent,signature=routeAnalysisSignature(),pairs=routeCandidates();
     button.disabled=true;button.textContent="Calculando…";
@@ -981,19 +995,19 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
         const labelA=a.isWorkShift?"Trabajo":a.title,labelB=b.isWorkShift?"Trabajo":b.title;
         if(!origin||!destination){
           hasIncomplete=true;
-          rows.push({label:labelA+" → "+labelB,status:"incomplete",message:"No calculada: falta la ubicación de "+(!origin&&!destination?"ambos compromisos":!origin?"origen":"destino")+"."});
+          rows.push({label:labelA+" → "+labelB,date:localISODate(new Date(a.starts_at)),status:"incomplete",message:"No calculada: falta la ubicación de "+(!origin&&!destination?"ambos compromisos":!origin?"origen":"destino")+"."});
           continue;
         }
         if(origin.toLocaleLowerCase("es")===destination.toLocaleLowerCase("es")){
           routeCache.set(key,{durationSeconds:0,distanceMeters:0,sameLocation:true,trafficAware:false});
-          rows.push({label:labelA+" → "+labelB,status:"complete",message:"Misma ubicación; no se necesita desplazamiento."});
+          rows.push({label:labelA+" → "+labelB,date:localISODate(new Date(a.starts_at)),status:"complete",message:"Misma ubicación; no se necesita desplazamiento."});
           continue;
         }
         let route=routeCache.get(key);
         if(!route){
-          if(requests>=5){
+          if(requests>=90){
             hasPending=true;
-            rows.push({label:labelA+" → "+labelB,status:"pending",message:"Pendiente: se ha alcanzado el límite de 5 consultas por análisis para proteger la cuota de demostración."});
+            rows.push({label:labelA+" → "+labelB,date:localISODate(new Date(a.starts_at)),status:"pending",message:"Pendiente: se ha alcanzado el límite preventivo de 90 consultas en este análisis. Quedan rutas sin verificar."});
             continue;
           }
           try{
@@ -1027,24 +1041,24 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
             }else if(/Google Maps|ruta|ubicaci[oó]n/i.test(routeMessage)===false){
               routeMessage="No se ha podido calcular esta ruta. Comprueba las ubicaciones o inténtalo de nuevo más tarde.";
             }
-            rows.push({label:labelA+" → "+labelB,status:"incomplete",message:"No calculada: "+routeMessage});
+            rows.push({label:labelA+" → "+labelB,date:localISODate(new Date(a.starts_at)),status:"incomplete",message:"No calculada: "+routeMessage});
             continue;
           }
         }
         const mins=Math.ceil((route.durationSeconds||0)/60);
         const km=route.distanceMeters==null?"":(route.distanceMeters/1000).toLocaleString("es-ES",{maximumFractionDigits:1})+" km";
         const traffic=route.trafficAware?" · tráfico estimado incluido":" · sin estimación de tráfico";
-        rows.push({label:labelA+" → "+labelB,status:"complete",message:"Trayecto: "+mins+" min"+(km?" · "+km:"")+traffic});
+        rows.push({label:labelA+" → "+labelB,date:localISODate(new Date(a.starts_at)),status:"complete",message:"Trayecto: "+mins+" min"+(km?" · "+km:"")+traffic});
       }
-      if(!rows.length)rows.push({label:"Sin rutas para calcular",status:"complete",message:"En este periodo no hay desplazamientos entre compromisos que necesiten cálculo."});
+      if(!rows.length)rows.push({label:"Sin rutas para calcular",date:localISODate(state.currentDate),status:"complete",message:"En este periodo no hay desplazamientos entre compromisos que necesiten cálculo."});
       const finalStatus=hasIncomplete?"incomplete":hasPending?"pending":"complete";
       const detail=finalStatus==="complete"
         ?"Todas las rutas necesarias se han calculado o se ha confirmado que los compromisos comparten ubicación."
         :finalStatus==="pending"
-          ?"Quedan rutas pendientes porque se ha alcanzado el límite de consultas de esta sesión. Puedes volver a calcularlas más tarde."
+          ?"Quedan rutas pendientes porque se ha alcanzado el límite preventivo de 90 consultas. No se marcará el análisis como completo."
           :"Hay desplazamientos que no se han podido comprobar. Revisa las ubicaciones o los errores que aparecen abajo.";
       routeAnalysis={signature,status:finalStatus,rows,detail};
-      box.innerHTML=rows.map(r=>'<div style="padding:8px 0;border-top:1px solid var(--line)"><strong style="font-size:12px">'+esc(r.label)+'</strong><div style="font-size:11px;color:'+(r.status==="complete"?"var(--muted)":r.status==="pending"?"#a66a25":"#a34843")+'">'+esc(r.message)+'</div></div>').join("");
+      box.innerHTML="";
       renderCompatibility();
     }finally{
       button.disabled=false;button.textContent=original;
