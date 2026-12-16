@@ -964,19 +964,24 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     summary.innerHTML='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><strong style="font-size:22px;color:#a34843">'+hard+'</strong><div style="font-size:11px;color:var(--muted)">Incompatibles</div></div><div><strong style="font-size:22px;color:#a66a25">'+adjusted+'</strong><div style="font-size:11px;color:var(--muted)">Ajustados</div></div></div><div style="font-size:11px;color:var(--muted);margin-top:8px">'+(routeInfo.status==="complete"?(hard||adjusted?"Revisión de rutas completada.":"Sin conflictos detectados."):"La compatibilidad no se considera confirmada hasta verificar todas las rutas.")+'</div>';
     const items=[];
     conflicts.forEach(c=>items.push({date:localISODate(new Date(c.a.starts_at)),title:(c.level==="incompatible"?"Incompatible":"Ajustado")+" · "+(c.a.isWorkShift?"Trabajo":c.a.title)+" → "+(c.b.isWorkShift?"Trabajo":c.b.title),meta:eventTimeRange(c.a)+" → "+eventTimeRange(c.b),message:c.detail,status:c.level}));
-    (routeInfo.rows||[]).forEach(r=>items.push({date:r.date||localISODate(state.currentDate),title:r.label,meta:"Desplazamiento",message:r.message,status:r.status}));
+    (routeInfo.rows||[]).forEach(r=>items.push({date:r.date||localISODate(state.currentDate),title:(r.status==="incomplete"?"Sin verificar · ":r.status==="pending"?"Pendiente · ":"")+r.label,meta:"Desplazamiento",message:r.message,status:r.status}));
     items.sort((a,b)=>a.date.localeCompare(b.date));
     const groups=new Map();
     items.forEach(item=>{const d=new Date(item.date+"T12:00:00"),key=state.view==="year"?String(d.getMonth()):"period";if(!groups.has(key))groups.set(key,[]);groups.get(key).push(item);});
     const groupHtml=[];
     if(state.view==="year"){
-      for(let month=0;month<12;month++){const monthItems=groups.get(String(month))||[];if(!monthItems.length)continue;const heading=new Date(state.currentDate.getFullYear(),month,1).toLocaleDateString("es-ES",{month:"long"});groupHtml.push('<section><h3 class="analysis-group-title">'+heading+'</h3>'+monthItems.map(analysisItemHtml).join("")+'</section>');}
+      for(let month=0;month<12;month++){
+        const monthItems=groups.get(String(month))||[];
+        const heading=new Date(state.currentDate.getFullYear(),month,1).toLocaleDateString("es-ES",{month:"long"});
+        const monthContent=monthItems.length?monthItems.map(analysisItemHtml).join(""):'<div class="analysis-empty">No hay resultados que mostrar para este mes.</div>';
+        groupHtml.push('<section><h3 class="analysis-group-title">'+heading+'</h3>'+monthContent+'</section>');
+      }
     }else if(items.length){groupHtml.push(items.map(analysisItemHtml).join(""));}
     if(!groupHtml.length)detailBox.innerHTML='<div class="analysis-empty">'+(routeInfo.status==="complete"?"No se han detectado incompatibilidades ni ajustes en este periodo.":"Todavía no hay resultados detallados. Pulsa «Calcular desplazamientos» para comprobar las rutas.")+'</div>';
     else detailBox.innerHTML=groupHtml.join("");
   }
   function analysisItemHtml(item){
-    const color=item.status==="incompatible"?"#a34843":item.status==="adjusted"?"#a66a25":item.status==="complete"?"#25634b":item.status==="pending"?"#a66a25":"#a34843";
+    const color=item.status==="incompatible"?"#a34843":item.status==="adjusted"?"#a66a25":item.status==="complete"?"#25634b":item.status==="pending"?"#a66a25":"#687783";
     const date=new Date(item.date+"T12:00:00").toLocaleDateString("es-ES",{weekday:"short",day:"numeric",month:"short"});
     return '<article class="analysis-item"><div class="analysis-item-title" style="color:'+color+'">'+esc(item.title)+'</div><div class="analysis-item-meta">'+date+' · '+esc(item.meta||"")+'</div><div class="analysis-item-detail">'+esc(item.message||"")+'</div></article>';
   }
