@@ -902,7 +902,13 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
       const routeMinutes=route&&Number.isFinite(route.durationSeconds)?Math.ceil(route.durationSeconds/60):0;
       const requiredGap=am.after+bm.before+routeMinutes,gap=Math.round((nextStart-previousEnd)/60000);
       if(routeMinutes>gap){
-        conflicts.push({level:"incompatible",a:previous,b:next,detail:"El desplazamiento estimado requiere "+durationMinutes(new Date(0).toISOString(),new Date(routeMinutes*60000).toISOString())+", pero solo hay "+durationMinutes(previous.ends_at,next.starts_at)+" disponibles. No llegarías a tiempo al siguiente compromiso."});
+        const latestDeparture=new Date(nextStart-(routeMinutes+bm.before)*60000);
+        const earliestDeparture=new Date(previousEnd+am.after*60000);
+        const lateMinutes=Math.max(0,Math.ceil((earliestDeparture-latestDeparture)/60000));
+        const latestText=fmtTime.format(latestDeparture);
+        const lateText=durationMinutes(new Date(0).toISOString(),new Date(lateMinutes*60000).toISOString());
+        const departureAdvice=" Para llegar a tiempo al siguiente compromiso, tendrías que salir del compromiso anterior como máximo a las "+latestText+". Pero termina a las "+fmtTime.format(new Date(previousEnd))+(lateMinutes>0?"; ya habrías salido "+lateText+" tarde.":".");
+        conflicts.push({level:"incompatible",a:previous,b:next,detail:"El desplazamiento estimado requiere "+durationMinutes(new Date(0).toISOString(),new Date(routeMinutes*60000).toISOString())+", pero solo hay "+durationMinutes(previous.ends_at,next.starts_at)+" disponibles. No llegarías a tiempo al siguiente compromiso."+departureAdvice});
       }else if(requiredGap>0&&gap<requiredGap){
         const routeNote=routeMinutes>0?" La ruta estimada añade "+durationMinutes(new Date(0).toISOString(),new Date(routeMinutes*60000).toISOString())+".":"";
         conflicts.push({level:"adjusted",a:previous,b:next,detail:"Hay "+durationMinutes(previous.ends_at,next.starts_at)+" entre ambos, pero los márgenes y el desplazamiento estimado requieren "+durationMinutes(new Date(0).toISOString(),new Date(requiredGap*60000).toISOString())+"."+routeNote+compatibilityAdvice(previous,next,gap,requiredGap)});
@@ -947,7 +953,9 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     const routeInfo=routeStatusInfo();
     const conflictText=conflicts.length
       ?'<strong style="color:#a34843">'+hard+' incompatibles</strong> · <strong style="color:#a66a25">'+adjusted+' ajustados</strong> en el periodo visible.'
-      :'<span style="color:#25634b;font-weight:700">Sin conflictos de horario detectados</span>';
+      :routeInfo.status==="complete"
+        ?'<span style="color:#25634b;font-weight:700">Sin conflictos de horario detectados</span>'
+        :'<span style="color:#a66a25;font-weight:700">Compatibilidad todavía sin confirmar</span>';
     summary.innerHTML=conflictText+renderRouteStatus(routeInfo);
     list.innerHTML=conflicts.slice(0,8).map(c=>{
       const aName=c.a.isWorkShift?"Trabajo":c.a.title,bName=c.b.isWorkShift?"Trabajo":c.b.title;
