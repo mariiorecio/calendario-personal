@@ -916,7 +916,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     // es el origen del siguiente trayecto posible, aunque haya eventos solapados intermedios.
     let previous=null;
     for(const next of events){
-      if(previous&&new Date(previous.starts_at).getTime()>=periodEnd)break;
+      if(previous&&new Date(previous.ends_at).getTime()>=periodEnd)break;
       if(!previous){previous=next;continue;}
       const previousEnd=new Date(previous.ends_at).getTime(),nextStart=new Date(next.starts_at).getTime(),nextEnd=new Date(next.ends_at).getTime();
       if(nextStart<previousEnd){
@@ -958,7 +958,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     const periodEnd=state.analysisPeriodEnd??Infinity;
     const pairs=[];let previous=null;
     for(const next of events){
-      if(previous&&new Date(previous.starts_at).getTime()>=periodEnd)break;
+      if(previous&&new Date(previous.ends_at).getTime()>=periodEnd)break;
       if(!previous){previous=next;continue;}
       const previousEnd=new Date(previous.ends_at).getTime(),nextStart=new Date(next.starts_at).getTime(),nextEnd=new Date(next.ends_at).getTime();
       if(nextStart<previousEnd){if(nextEnd>previousEnd)previous=next;continue;}
@@ -1053,12 +1053,12 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
         const labelA=a.isWorkShift?"Trabajo":a.title,labelB=b.isWorkShift?"Trabajo":b.title;
         if(!origin||!destination){
           hasIncomplete=true;
-          rows.push({key,label:labelA+" → "+labelB,date:localISODate(new Date(a.starts_at)),status:"incomplete",message:"No calculada: falta la ubicación de "+(!origin&&!destination?"ambos compromisos":!origin?"origen":"destino")+"."});
+          rows.push({key,label:labelA+" → "+labelB,date:localISODate(new Date(a.ends_at)),status:"incomplete",message:"No calculada: falta la ubicación de "+(!origin&&!destination?"ambos compromisos":!origin?"origen":"destino")+"."});
           continue;
         }
         if(origin.toLocaleLowerCase("es")===destination.toLocaleLowerCase("es")){
           routeCache.set(routeCacheKey(a,b),{durationSeconds:0,distanceMeters:0,sameLocation:true,trafficAware:false});
-          rows.push({key,label:labelA+" → "+labelB,date:localISODate(new Date(a.starts_at)),status:"complete",message:"Misma ubicación; no se necesita desplazamiento."});
+          rows.push({key,label:labelA+" → "+labelB,date:localISODate(new Date(a.ends_at)),status:"complete",message:"Misma ubicación; no se necesita desplazamiento."});
           continue;
         }
         const cacheKey=routeCacheKey(a,b);
@@ -1066,7 +1066,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
         if(!route){
           if(requests>=90){
             hasPending=true;
-            rows.push({key,label:labelA+" → "+labelB,date:localISODate(new Date(a.starts_at)),status:"pending",message:"Pendiente: se ha alcanzado el límite preventivo de 90 consultas en este análisis. Quedan rutas sin verificar."});
+            rows.push({key,label:labelA+" → "+labelB,date:localISODate(new Date(a.ends_at)),status:"pending",message:"Pendiente: se ha alcanzado el límite preventivo de 90 consultas en este análisis. Quedan rutas sin verificar."});
             continue;
           }
           try{
@@ -1101,14 +1101,14 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
             }else if(/Google Maps|ruta|ubicaci[oó]n/i.test(routeMessage)===false){
               routeMessage="No se ha podido calcular esta ruta. Comprueba las ubicaciones o inténtalo de nuevo más tarde.";
             }
-            rows.push({key,label:labelA+" → "+labelB,date:localISODate(new Date(a.starts_at)),status:"incomplete",message:"No calculada: "+routeMessage});
+            rows.push({key,label:labelA+" → "+labelB,date:localISODate(new Date(a.ends_at)),status:"incomplete",message:"No calculada: "+routeMessage});
             continue;
           }
         }
         const mins=Math.ceil((route.durationSeconds||0)/60);
         const km=route.distanceMeters==null?"":(route.distanceMeters/1000).toLocaleString("es-ES",{maximumFractionDigits:1})+" km";
         const traffic=route.trafficAware?" · tráfico estimado incluido":" · sin estimación de tráfico";
-        rows.push({key,label:labelA+" → "+labelB,date:localISODate(new Date(a.starts_at)),status:"complete",message:"Trayecto: "+mins+" min"+(km?" · "+km:"")+traffic});
+        rows.push({key,label:labelA+" → "+labelB,date:localISODate(new Date(a.ends_at)),status:"complete",message:"Trayecto: "+mins+" min"+(km?" · "+km:"")+traffic});
       }
       // Una ruta solo es compatible si también cabe en el intervalo real,
       // incluyendo los márgenes de preparación y desplazamiento.
