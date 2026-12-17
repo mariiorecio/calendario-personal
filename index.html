@@ -980,17 +980,21 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     $("analysisStatusLabel").innerHTML=renderRouteStatus(routeInfo);
     summary.innerHTML='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><strong style="font-size:22px;color:#a34843">'+hard+'</strong><div style="font-size:11px;color:var(--muted)">Incompatibles</div></div><div><strong style="font-size:22px;color:#a66a25">'+adjusted+'</strong><div style="font-size:11px;color:var(--muted)">Ajustados</div></div></div><div style="font-size:11px;color:var(--muted);margin-top:8px">'+(routeInfo.status==="complete"?(hard||adjusted?"Revisión de rutas completada.":"Sin conflictos detectados."):"La compatibilidad no se considera confirmada hasta verificar todas las rutas.")+'</div>';
     const items=[],routeRowsByKey=new Map((routeInfo.rows||[]).filter(r=>r.key).map(r=>[r.key,r]));
-    const conflictKeys=new Set(),conflictLabels=new Set();
+    const conflictKeys=new Set();
     conflicts.forEach(c=>{
       const key=routePairKey(c.a,c.b),routeRow=routeRowsByKey.get(key);
       const label=(c.a.isWorkShift?"Trabajo":c.a.title)+" → "+(c.b.isWorkShift?"Trabajo":c.b.title);
       const date=localISODate(new Date(c.a.starts_at));
-      conflictKeys.add(key);conflictLabels.add(date+"|"+label);
+      conflictKeys.add(key);
       items.push({date,title:(c.level==="incompatible"?"Incompatible":"Ajustado")+" · "+label,meta:eventTimeRange(c.a)+" → "+eventTimeRange(c.b),message:c.detail+(routeRow?.message?" · "+routeRow.message:""),status:c.level});
     });
     (routeInfo.rows||[]).forEach(r=>{
       const rowDate=r.date||localISODate(state.currentDate);
-      if((r.key&&conflictKeys.has(r.key))||conflictLabels.has(rowDate+"|"+r.label))return;
+      // Solo ocultamos la fila de ruta cuando corresponde exactamente al mismo par
+      // de eventos que ya se muestra como conflicto. No usar fecha y etiqueta:
+      // dos transiciones distintas pueden compartir título y día, y una de ellas
+      // podría ser precisamente la ruta incompleta que explica el estado global.
+      if(r.key&&conflictKeys.has(r.key))return;
       const prefix=r.status==="incomplete"?"Sin verificar · ":r.status==="pending"?"Pendiente · ":r.status==="compatible"?"Compatible · ":r.status==="adjusted"?"Ajustado · ":r.status==="incompatible"?"Incompatible · ":"";
       items.push({date:rowDate,title:prefix+r.label,meta:"Desplazamiento",message:r.message,status:r.status});
     });
