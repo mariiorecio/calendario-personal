@@ -910,7 +910,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
       // Los tramos laborales consecutivos no son desplazamientos entre compromisos.
       // Se conserva el último tramo como referencia para la siguiente cita personal.
       if(isWorkToWorkPair(previous,next)){previous=next;continue;}
-      const am=eventMargins(previous),bm=eventMargins(next),route=routeCache.get(routePairKey(previous,next));
+      const am=eventMargins(previous),bm=eventMargins(next),route=routeCache.get(routeCacheKey(previous,next));
       const routeMinutes=route&&Number.isFinite(route.durationSeconds)?Math.ceil(route.durationSeconds/60):0;
       const requiredGap=am.after+bm.before+routeMinutes,gap=Math.round((nextStart-previousEnd)/60000);
       if(routeMinutes>gap){
