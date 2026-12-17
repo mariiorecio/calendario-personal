@@ -330,7 +330,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
   });
 
   const $ = (id) => document.getElementById(id);
-  const state = { user:null, month:new Date(new Date().getFullYear(),new Date().getMonth(),1), currentDate:new Date(), view:"month", events:[], rawEvents:[], recurrenceRules:[], exceptions:[], editingId:null, editingOccurrence:null, authMode:"login", busy:false };
+  const state = { user:null, month:new Date(new Date().getFullYear(),new Date().getMonth(),1), currentDate:new Date(), view:"month", events:[], analysisEvents:[], analysisPeriodEnd:null, rawEvents:[], recurrenceRules:[], exceptions:[], editingId:null, editingOccurrence:null, authMode:"login", busy:false };
   const routeCache = new Map();
   const routeResultRows = new Map();
   let routeAnalysis = null;
@@ -777,11 +777,16 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     if(!state.user)return;
     const range=visibleRange();
     const lastVisibleDay=new Date(range.end.getTime()-86400000);
+    // El análisis necesita mirar también el primer compromiso del día siguiente
+    // para comprobar el último desplazamiento que sale del periodo visible.
+    const analysisEnd=new Date(range.end);
+    analysisEnd.setDate(analysisEnd.getDate()+1);
+    const analysisLastDay=new Date(analysisEnd.getTime()-86400000);
     const [eventsRes,rulesRes,exceptionsRes,workRes,profileRes]=await Promise.all([
       db.from("events").select("*").eq("user_id",state.user.id).order("starts_at",{ascending:true}),
       db.from("event_recurrence_rules").select("*").eq("user_id",state.user.id),
       db.from("event_exceptions").select("*").eq("user_id",state.user.id),
-      db.from("work_day_records").select("id,work_date,day_status,planned_segments,planned_minutes,work_location_override").eq("user_id",state.user.id).in("day_status",["scheduled","custom"]).gte("work_date",dateKey(range.start)).lte("work_date",dateKey(lastVisibleDay)).order("work_date"),
+      db.from("work_day_records").select("id,work_date,day_status,planned_segments,planned_minutes,work_location_override").eq("user_id",state.user.id).in("day_status",["scheduled","custom"]).gte("work_date",dateKey(range.start)).lte("work_date",dateKey(analysisLastDay)).order("work_date"),
       db.from("work_profiles").select("work_location_text").eq("user_id",state.user.id).maybeSingle()
     ]);
     const err=eventsRes.error||rulesRes.error||exceptionsRes.error||workRes.error||profileRes.error;
@@ -789,13 +794,17 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     state.rawEvents=eventsRes.data||[];state.recurrenceRules=rulesRes.data||[];state.exceptions=exceptionsRes.data||[];
     workDefaultLocation=profileRes.data?.work_location_text||"";
     const personalEvents=expandEvents(state.rawEvents,state.recurrenceRules,state.exceptions,range.start,range.end);
-    const workEvents=(workRes.data||[]).flatMap(record=>(record.planned_segments||[]).map((segment,index)=>{
+    const analysisPersonalEvents=expandEvents(state.rawEvents,state.recurrenceRules,state.exceptions,range.start,analysisEnd);
+    const buildWorkEvents=records=>(records||[]).flatMap(record=>(record.planned_segments||[]).map((segment,index)=>{
       if(!segment||!segment[0]||!segment[1])return null;
       const starts=dateAtTime(record.work_date,segment[0]),ends=dateAtTime(record.work_date,segment[1]);
       if(!(ends>starts))return null;
       return {id:"work-shift-"+record.id+"-"+index,occurrenceId:"work-shift-"+record.id+"-"+index,title:"Trabajo",category:"Trabajo",starts_at:starts.toISOString(),ends_at:ends.toISOString(),timezone:"Europe/Madrid",location_text:record.work_location_override||workDefaultLocation||null,notes:"Horario laboral previsto",is_all_day:false,isWorkShift:true,workDate:record.work_date,workRecordId:record.id};
     })).filter(Boolean);
-    state.events=[...personalEvents,...workEvents].sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
+    const allWorkEvents=buildWorkEvents(workRes.data||[]);
+    state.events=[...personalEvents,...allWorkEvents.filter(ev=>ev.workDate<=dateKey(lastVisibleDay))].sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
+    state.analysisEvents=[...analysisPersonalEvents,...allWorkEvents].sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
+    state.analysisPeriodEnd=range.end.getTime();
     render();
   }
   function visibleRange(){
@@ -885,10 +894,12 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     return !!(a?.isWorkShift&&b?.isWorkShift);
   }
   function analyzeCompatibility(){
-    const events=[...state.events].filter(ev=>!ev.is_all_day).sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
+    const events=[...(state.analysisEvents||state.events)].filter(ev=>!ev.is_all_day).sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
+    const periodEnd=state.analysisPeriodEnd??Infinity;
     const conflicts=[];
     // Primero detectamos todos los solapamientos, también cuando cruzan medianoche.
     for(let i=0;i<events.length;i++){
+      if(new Date(events[i].starts_at).getTime()>=periodEnd)break;
       for(let j=i+1;j<events.length;j++){
         const a=events[i],b=events[j],aStart=new Date(a.starts_at).getTime(),aEnd=new Date(a.ends_at).getTime(),bStart=new Date(b.starts_at).getTime(),bEnd=new Date(b.ends_at).getTime();
         if(bStart>=aEnd)break;
@@ -901,6 +912,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     // es el origen del siguiente trayecto posible, aunque haya eventos solapados intermedios.
     let previous=null;
     for(const next of events){
+      if(previous&&new Date(previous.starts_at).getTime()>=periodEnd)break;
       if(!previous){previous=next;continue;}
       const previousEnd=new Date(previous.ends_at).getTime(),nextStart=new Date(next.starts_at).getTime(),nextEnd=new Date(next.ends_at).getTime();
       if(nextStart<previousEnd){
@@ -930,16 +942,18 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     return conflicts.sort((a,b)=>new Date(a.a.starts_at)-new Date(b.a.starts_at));
   }
   function routeAnalysisSignature(){
-    return [...state.events].filter(ev=>!ev.is_all_day).sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at)).map(ev=>[
+    return [...(state.analysisEvents||state.events)].filter(ev=>!ev.is_all_day).sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at)).map(ev=>[
       ev.occurrenceId||ev.id||"",ev.starts_at,ev.ends_at,ev.location_text||"",
       Number(ev.preparation_minutes)||0,Number(ev.travel_before_minutes)||0,Number(ev.travel_after_minutes)||0,
       ev.isWorkShift?"work":"event"
     ].join("~")).join("||");
   }
   function routeCandidates(){
-    const events=[...state.events].filter(ev=>!ev.is_all_day).sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
+    const events=[...(state.analysisEvents||state.events)].filter(ev=>!ev.is_all_day).sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
+    const periodEnd=state.analysisPeriodEnd??Infinity;
     const pairs=[];let previous=null;
     for(const next of events){
+      if(previous&&new Date(previous.starts_at).getTime()>=periodEnd)break;
       if(!previous){previous=next;continue;}
       const previousEnd=new Date(previous.ends_at).getTime(),nextStart=new Date(next.starts_at).getTime(),nextEnd=new Date(next.ends_at).getTime();
       if(nextStart<previousEnd){if(nextEnd>previousEnd)previous=next;continue;}
