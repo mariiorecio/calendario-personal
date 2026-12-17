@@ -946,7 +946,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
       ev.occurrenceId||ev.id||"",ev.starts_at,ev.ends_at,ev.location_text||"",
       Number(ev.preparation_minutes)||0,Number(ev.travel_before_minutes)||0,Number(ev.travel_after_minutes)||0,
       ev.isWorkShift?"work":"event"
-    ].join("~")).join("||");
+    ].join("~")).join("||")+"#periodEnd:"+String(state.analysisPeriodEnd??"");
   }
   function routeCandidates(){
     const events=[...(state.analysisEvents||state.events)].filter(ev=>!ev.is_all_day).sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
