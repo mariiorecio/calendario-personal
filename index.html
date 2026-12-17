@@ -1232,9 +1232,9 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
       preparation_minutes:Number($("prepMinutes").value)||0,travel_before_minutes:Number($("travelBefore").value)||0,
       travel_after_minutes:Number($("travelAfter").value)||0,is_all_day:false};
     if(!payload.title){setNotice("eventNotice","Escribe un título para el evento.","error");return;}
-    const frequency=$("recurrenceFrequency").value,interval=Math.max(1,Number($("recurrenceInterval").value)||1),endDate=$("recurrenceEnd").value||null;
+    const frequency=$("recurrenceFrequency").value,interval=Math.max(1,Number($("recurrenceInterval").value)||1),recurrenceEndDate=$("recurrenceEnd").value||null;
     const weekdays=[...document.querySelectorAll("#weeklyDays input:checked")].map(c=>Number(c.value));
-    const recurrence={frequency,interval_count:interval,rule:frequency==="weekly"?{weekdays:weekdays.length?weekdays:[starts.getDay()]}:{},starts_on:date,ends_on:endDate,max_occurrences:null};
+    const recurrence={frequency,interval_count:interval,rule:frequency==="weekly"?{weekdays:weekdays.length?weekdays:[starts.getDay()]}:{},starts_on:date,ends_on:recurrenceEndDate,max_occurrences:null};
     const isEditing=!!state.editingId,occ=state.editingOccurrence,scope=$("editScope").value;
     setBusy(true);$("eventForm").classList.add("loading");
     try{
