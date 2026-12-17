@@ -291,7 +291,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     <form id="eventForm">
       <div class="form-grid">
         <div class="field full"><label for="eventTitle">Título</label><input id="eventTitle" maxlength="160" required placeholder="Ej. Reunión de equipo"></div>
-        <div class="field"><label for="eventDate">Fecha</label><input id="eventDate" type="date" required></div>
+        <div class="field"><label for="eventDate">Fecha de inicio</label><input id="eventDate" type="date" required></div><div class="field"><label for="eventEndDate">Fecha de finalización</label><input id="eventEndDate" type="date" required></div>
         <div class="field"><label for="eventCategory">Categoría</label><select id="eventCategory"><option>Trabajo</option><option>Deporte</option><option>Eventos y planes</option><option>Citas personales</option><option>Viajes</option><option>Otros</option></select></div>
         <div class="field full"><div class="time-row"><div><label for="eventStart">Empieza</label><input id="eventStart" type="time" value="09:00" required></div><div><label for="eventEnd">Termina</label><input id="eventEnd" type="time" value="10:00" required></div></div><div id="eventDurationPreview" class="work-clock-result" style="margin-top:8px">Duración: 1 hora</div></div>
         <div class="field full"><label for="eventLocation">Ubicación (opcional)</label><input id="eventLocation" maxlength="500" placeholder="Dirección o lugar"></div>
@@ -793,8 +793,9 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     if(err){showToast("No se pudieron cargar los eventos: "+friendlyError(err));return;}
     state.rawEvents=eventsRes.data||[];state.recurrenceRules=rulesRes.data||[];state.exceptions=exceptionsRes.data||[];
     workDefaultLocation=profileRes.data?.work_location_text||"";
-    const personalEvents=expandEvents(state.rawEvents,state.recurrenceRules,state.exceptions,range.start,range.end);
-    const analysisPersonalEvents=expandEvents(state.rawEvents,state.recurrenceRules,state.exceptions,range.start,analysisEnd);
+    const eventLoadStart=new Date(range.start);eventLoadStart.setDate(eventLoadStart.getDate()-1);
+    const personalEvents=expandEvents(state.rawEvents,state.recurrenceRules,state.exceptions,eventLoadStart,range.end).filter(ev=>new Date(ev.starts_at)<range.end&&new Date(ev.ends_at)>range.start);
+    const analysisPersonalEvents=expandEvents(state.rawEvents,state.recurrenceRules,state.exceptions,eventLoadStart,analysisEnd).filter(ev=>new Date(ev.starts_at)<analysisEnd&&new Date(ev.ends_at)>eventLoadStart);
     const buildWorkEvents=records=>(records||[]).flatMap(record=>(record.planned_segments||[]).map((segment,index)=>{
       if(!segment||!segment[0]||!segment[1])return null;
       const starts=dateAtTime(record.work_date,segment[0]),ends=dateAtTime(record.work_date,segment[1]);
@@ -802,7 +803,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
       return {id:"work-shift-"+record.id+"-"+index,occurrenceId:"work-shift-"+record.id+"-"+index,title:"Trabajo",category:"Trabajo",starts_at:starts.toISOString(),ends_at:ends.toISOString(),timezone:"Europe/Madrid",location_text:record.work_location_override||workDefaultLocation||null,notes:"Horario laboral previsto",is_all_day:false,isWorkShift:true,workDate:record.work_date,workRecordId:record.id};
     })).filter(Boolean);
     const allWorkEvents=buildWorkEvents(workRes.data||[]);
-    state.events=[...personalEvents,...allWorkEvents.filter(ev=>ev.workDate<=dateKey(lastVisibleDay))].sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
+    state.events=[...personalEvents,...allWorkEvents.filter(ev=>ev.workDate<=dateKey(lastVisibleDay))].filter(ev=>new Date(ev.starts_at)<range.end&&new Date(ev.ends_at)>range.start).sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
     state.analysisEvents=[...analysisPersonalEvents,...allWorkEvents].sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
     state.analysisPeriodEnd=range.end.getTime();
     render();
@@ -817,6 +818,9 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
   }
   function dateKey(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;}
   function dateAtTime(date,time){return new Date(`${date}T${time}:00`);}
+  function eventOverlapsDate(ev,key){const start=dateAtTime(key,"00:00"),end=new Date(start);end.setDate(end.getDate()+1);return new Date(ev.starts_at)<end&&new Date(ev.ends_at)>start;}
+  function eventTimeRangeForDate(ev,key){const start=new Date(ev.starts_at),end=new Date(ev.ends_at),startKey=localISODate(start),endKey=localISODate(end);if(startKey===key&&endKey===key)return eventTimeRange(ev);if(startKey===key)return fmtTime.format(start)+" · continúa";if(endKey===key)return "Continúa · hasta "+fmtTime.format(end);return "Continúa durante el día";}
+  function crossesMidnight(ev){return localISODate(new Date(ev.starts_at))!==localISODate(new Date(ev.ends_at));}
   function addMonthsSafe(date,months){const d=new Date(date),day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+months);const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(day,last));return d;}
   function expandEvents(masters,rules,exceptions,rangeStart,rangeEnd){
     const result=[];const ruleByEvent=new Map(rules.map(r=>[r.event_id,r]));
@@ -919,6 +923,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
         if(nextEnd>previousEnd)previous=next;
         continue;
       }
+      if(!crossesMidnight(previous)&&localISODate(new Date(previous.starts_at))!==localISODate(new Date(next.starts_at))){previous=next;continue;}
       // Los tramos laborales consecutivos no son desplazamientos entre compromisos.
       // Se conserva el último tramo como referencia para la siguiente cita personal.
       if(isWorkToWorkPair(previous,next)){previous=next;continue;}
@@ -957,6 +962,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
       if(!previous){previous=next;continue;}
       const previousEnd=new Date(previous.ends_at).getTime(),nextStart=new Date(next.starts_at).getTime(),nextEnd=new Date(next.ends_at).getTime();
       if(nextStart<previousEnd){if(nextEnd>previousEnd)previous=next;continue;}
+      if(!crossesMidnight(previous)&&localISODate(new Date(previous.starts_at))!==localISODate(new Date(next.starts_at))){previous=next;continue;}
       if(!isWorkToWorkPair(previous,next))pairs.push({a:previous,b:next,key:routePairKey(previous,next)});
       previous=next;
     }
@@ -1140,7 +1146,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     const today=localISODate(new Date());
     if(state.view==="month"){
       const first=new Date(y,m,1),offset=(first.getDay()+6)%7,gridStart=new Date(first);gridStart.setDate(first.getDate()-offset);const dayHtml=[];
-      for(let i=0;i<42;i++){const d=new Date(gridStart);d.setDate(gridStart.getDate()+i);const key=localISODate(d),items=state.events.filter(ev=>localISODate(new Date(ev.starts_at))===key);const chips=items.slice(0,3).map(ev=>ev.isWorkShift?`<button class="week-event work month-event" data-work-date="${ev.workDate}" title="Trabajo · ${eventTimeRangeForDate(ev,key)}">`+`<strong>${eventTimeRangeForDate(ev,key)}</strong><br>Trabajo<small>${eventDuration(ev)}</small></button>`:`<button class="week-event ${categoryClass(ev.category)} month-event" data-event="${ev.occurrenceId||ev.id}" title="${esc(ev.title)} · ${eventTimeRange(ev)}">`+`<strong>${eventTimeRange(ev)}</strong><br>${esc(ev.title)}<small>${eventDuration(ev)}</small></button>`).join("");dayHtml.push(`<div class="day ${d.getMonth()!==m?"outside":""} ${key===today?"today":""}" data-date="${key}"><button type="button" class="daynum-button" data-day-date="${key}" aria-label="Ir al día ${d.getDate()}">${d.getDate()}</button>${chips}${items.length>3?`<div class="more">+${items.length-3} más</div>`:""}</div>`);}
+      for(let i=0;i<42;i++){const d=new Date(gridStart);d.setDate(gridStart.getDate()+i);const key=localISODate(d),items=state.events.filter(ev=>eventOverlapsDate(ev,key));const chips=items.slice(0,3).map(ev=>ev.isWorkShift?`<button class="week-event work month-event" data-work-date="${ev.workDate}" title="Trabajo · ${eventTimeRangeForDate(ev,key)}">`+`<strong>${eventTimeRangeForDate(ev,key)}</strong><br>Trabajo<small>${eventDuration(ev)}</small></button>`:`<button class="week-event ${categoryClass(ev.category)} month-event" data-event="${ev.occurrenceId||ev.id}" title="${esc(ev.title)} · ${eventTimeRange(ev)}">`+`<strong>${eventTimeRange(ev)}</strong><br>${esc(ev.title)}<small>${eventDuration(ev)}</small></button>`).join("");dayHtml.push(`<div class="day ${d.getMonth()!==m?"outside":""} ${key===today?"today":""}" data-date="${key}"><button type="button" class="daynum-button" data-day-date="${key}" aria-label="Ir al día ${d.getDate()}">${d.getDate()}</button>${chips}${items.length>3?`<div class="more">+${items.length-3} más</div>`:""}</div>`);}
       $("calendarDays").innerHTML=dayHtml.join("");
       $("calendarDays").querySelectorAll(".day").forEach(el=>el.addEventListener("click",e=>{if(e.target.closest(".month-event")||e.target.closest(".daynum-button"))return;openModal(null,el.dataset.date);}));
       $("calendarDays").querySelectorAll(".daynum-button").forEach(el=>el.addEventListener("click",e=>{e.stopPropagation();state.currentDate=new Date(el.dataset.dayDate+"T12:00:00");state.month=new Date(state.currentDate.getFullYear(),state.currentDate.getMonth(),1);state.view="day";loadEvents();}));
@@ -1148,11 +1154,11 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
       $("calendarDays").querySelectorAll(".month-event[data-work-date]").forEach(el=>el.addEventListener("click",e=>{e.stopPropagation();openWorkDayFromAgenda(el.dataset.workDate);}));
     }
     if(state.view==="week"){
-      const cols=[];for(let i=0;i<7;i++){const d=new Date(weekStart);d.setDate(d.getDate()+i);const key=localISODate(d),items=state.events.filter(ev=>localISODate(new Date(ev.starts_at))===key);cols.push(`<div class="week-col ${key===today?"today":""}"><div class="week-col-head">${d.toLocaleDateString("es-ES",{weekday:"short",day:"numeric",month:"short"})}</div>${items.length?items.map(ev=>ev.isWorkShift?`<button class="week-event work" data-work-date="${ev.workDate}"><strong>${eventTimeRange(ev)}</strong><br>Trabajo<small>${eventDuration(ev)}</small></button>`:`<button class="week-event ${categoryClass(ev.category)}" data-event="${ev.occurrenceId||ev.id}"><strong>${eventTimeRange(ev)}</strong><br>${esc(ev.title)}<small>${eventDuration(ev)}</small></button>`).join(""):`<button class="week-event" data-date="${key}">＋ Añadir</button>`}</div>`);}$("weekView").innerHTML=`<div class="week-agenda">${cols.join("")}</div>`;
+      const cols=[];for(let i=0;i<7;i++){const d=new Date(weekStart);d.setDate(d.getDate()+i);const key=localISODate(d),items=state.events.filter(ev=>eventOverlapsDate(ev,key));cols.push(`<div class="week-col ${key===today?"today":""}"><div class="week-col-head">${d.toLocaleDateString("es-ES",{weekday:"short",day:"numeric",month:"short"})}</div>${items.length?items.map(ev=>ev.isWorkShift?`<button class="week-event work" data-work-date="${ev.workDate}"><strong>${eventTimeRange(ev)}</strong><br>Trabajo<small>${eventDuration(ev)}</small></button>`:`<button class="week-event ${categoryClass(ev.category)}" data-event="${ev.occurrenceId||ev.id}"><strong>${eventTimeRange(ev)}</strong><br>${esc(ev.title)}<small>${eventDuration(ev)}</small></button>`).join(""):`<button class="week-event" data-date="${key}">＋ Añadir</button>`}</div>`);}$("weekView").innerHTML=`<div class="week-agenda">${cols.join("")}</div>`;
       $("weekView").querySelectorAll("[data-event]").forEach(el=>el.addEventListener("click",()=>openModal(el.dataset.event)));$("weekView").querySelectorAll("[data-work-date]").forEach(el=>el.addEventListener("click",()=>openWorkDayFromAgenda(el.dataset.workDate)));$("weekView").querySelectorAll("[data-date]").forEach(el=>el.addEventListener("click",()=>openModal(null,el.dataset.date)));
     }
     if(state.view==="day"){
-      const key=localISODate(state.currentDate),items=state.events.filter(ev=>localISODate(new Date(ev.starts_at))===key);$("dayView").innerHTML=items.length?`<div class="agenda-list">${items.map(ev=>{const d=new Date(ev.starts_at),en=new Date(ev.ends_at);return ev.isWorkShift?`<div class="agenda-event work" data-work-date="${ev.workDate}"><div class="agenda-time">${eventTimeRangeForDate(ev,key)}</div><div><div class="agenda-name">Trabajo</div><div class="agenda-meta">Horario laboral previsto</div><div class="agenda-duration">${eventDuration(ev)}</div></div></div>`:`<div class="agenda-event ${categoryClass(ev.category)}" data-event="${ev.occurrenceId||ev.id}"><div class="agenda-time">${eventTimeRangeForDate(ev,key)}</div><div><div class="agenda-name">${esc(ev.title)}</div><div class="agenda-meta">${esc(ev.category||"Otros")}${ev.location_text?" · "+esc(ev.location_text):""}</div><div class="agenda-duration">${eventDuration(ev)}</div></div></div>`;}).join("")}</div>`:`<div class="empty">No tienes eventos para este día. Pulsa «Nuevo evento» para añadir uno.</div>`;$("dayView").querySelectorAll("[data-event]").forEach(el=>el.addEventListener("click",()=>openModal(el.dataset.event)));$("dayView").querySelectorAll("[data-work-date]").forEach(el=>el.addEventListener("click",()=>openWorkDayFromAgenda(el.dataset.workDate)));
+      const key=localISODate(state.currentDate),items=state.events.filter(ev=>eventOverlapsDate(ev,key));$("dayView").innerHTML=items.length?`<div class="agenda-list">${items.map(ev=>{const d=new Date(ev.starts_at),en=new Date(ev.ends_at);return ev.isWorkShift?`<div class="agenda-event work" data-work-date="${ev.workDate}"><div class="agenda-time">${eventTimeRangeForDate(ev,key)}</div><div><div class="agenda-name">Trabajo</div><div class="agenda-meta">Horario laboral previsto</div><div class="agenda-duration">${eventDuration(ev)}</div></div></div>`:`<div class="agenda-event ${categoryClass(ev.category)}" data-event="${ev.occurrenceId||ev.id}"><div class="agenda-time">${eventTimeRangeForDate(ev,key)}</div><div><div class="agenda-name">${esc(ev.title)}</div><div class="agenda-meta">${esc(ev.category||"Otros")}${ev.location_text?" · "+esc(ev.location_text):""}</div><div class="agenda-duration">${eventDuration(ev)}</div></div></div>`;}).join("")}</div>`:`<div class="empty">No tienes eventos para este día. Pulsa «Nuevo evento» para añadir uno.</div>`;$("dayView").querySelectorAll("[data-event]").forEach(el=>el.addEventListener("click",()=>openModal(el.dataset.event)));$("dayView").querySelectorAll("[data-work-date]").forEach(el=>el.addEventListener("click",()=>openWorkDayFromAgenda(el.dataset.workDate)));
     }
     if(state.view==="year"){
       const months=[];for(let mi=0;mi<12;mi++){const first=new Date(y,mi,1),offset=(first.getDay()+6)%7,days=new Date(y,mi+1,0).getDate(),cells=[];for(let j=0;j<offset;j++)cells.push('<span class="mini-day blank"></span>');for(let n=1;n<=days;n++){const d=new Date(y,mi,n),key=localISODate(d),has=state.events.some(ev=>eventOverlapsDate(ev,key));const dayItems=state.events.filter(ev=>eventOverlapsDate(ev,key));const tip=dayItems.length?dayItems.map(ev=>eventTimeRangeForDate(ev,key)+" · "+eventDuration(ev)+" · "+(ev.isWorkShift?"Trabajo":ev.title)).join(" | "):"Sin eventos";cells.push(`<button class="mini-day ${has?"has-events":""} ${key===today?"today":""}" data-date="${key}" title="${esc(tip)}">${n}</button>`);}months.push(`<div class="year-month" data-month-index="${mi}" role="button" tabindex="0" aria-label="Abrir ${first.toLocaleDateString("es-ES",{month:"long",year:"numeric"})}"><div class="year-month-title">${first.toLocaleDateString("es-ES",{month:"long"})}</div><div class="mini-days">${cells.join("")}</div></div>`);}$("yearView").innerHTML=`<div class="year-grid">${months.join("")}</div>`;$("yearView").querySelectorAll("[data-date]").forEach(el=>el.addEventListener("click",()=>{state.currentDate=new Date(el.dataset.date+"T12:00:00");state.month=new Date(state.currentDate.getFullYear(),state.currentDate.getMonth(),1);state.view="day";loadEvents();}));
@@ -1178,32 +1184,32 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     $("recurrenceFrequency").value="none";$("recurrenceOptions").style.display="none";$("weeklyDaysField").style.display="none";
     if(ev){
       const s0=toLocalInput(ev.starts_at),e0=toLocalInput(ev.ends_at);
-      $("eventTitle").value=ev.title;$("eventDate").value=s0.date;$("eventStart").value=s0.time;$("eventEnd").value=e0.time;
+      $("eventTitle").value=ev.title;$("eventDate").value=s0.date;$("eventEndDate").value=e0.date;$("eventStart").value=s0.time;$("eventEnd").value=e0.time;
       $("eventCategory").value=ev.category||"Otros";$("eventLocation").value=ev.location_text||"";$("eventNotes").value=ev.notes||"";
       $("prepMinutes").value=ev.preparation_minutes||0;$("travelBefore").value=ev.travel_before_minutes||0;$("travelAfter").value=ev.travel_after_minutes||0;
       const rule=isRecurring?ev.recurrenceRule:state.recurrenceRules.find(r=>r.event_id===ev.id);
       if(rule){$("recurrenceFrequency").value=rule.frequency;$("recurrenceInterval").value=rule.interval_count||1;$("recurrenceEnd").value=rule.ends_on||"";$("recurrenceOptions").style.display="grid";if(rule.frequency==="weekly"){$("weeklyDaysField").style.display="block";const days=rule.rule?.weekdays||[new Date(rule.starts_on+"T12:00:00").getDay()];document.querySelectorAll("#weeklyDays input").forEach(c=>c.checked=days.includes(Number(c.value)));}}
-    }else{$("eventDate").value=date||localISODate(state.currentDate||new Date());$("eventCategory").value="Trabajo";}
+    }else{$("eventDate").value=date||localISODate(state.currentDate||new Date());$("eventEndDate").value=$("eventDate").value;$("eventCategory").value="Trabajo";}
     updateEventDurationPreview();$("eventBackdrop").classList.add("open");$("eventTitle").focus();
   }
   function closeModal(){$("eventBackdrop").classList.remove("open");state.editingId=null;}
   $("closeModal").addEventListener("click",closeModal);$("cancelModal").addEventListener("click",closeModal);
   $("eventBackdrop").addEventListener("click",e=>{if(e.target===$("eventBackdrop"))closeModal();});
   function updateEventDurationPreview(){
-    const date=$("eventDate").value,start=$("eventStart").value,end=$("eventEnd").value,box=$("eventDurationPreview");
+    const date=$("eventDate").value,endDate=$("eventEndDate").value,start=$("eventStart").value,end=$("eventEnd").value,box=$("eventDurationPreview");
     if(!box)return;
-    if(!date||!start||!end){box.textContent="Indica inicio y finalización para calcular la duración.";return;}
-    const a=dateAtTime(date,start),b=dateAtTime(date,end);
+    if(!date||!endDate||!start||!end){box.textContent="Indica inicio y finalización para calcular la duración.";return;}
+    const a=dateAtTime(date,start),b=dateAtTime(endDate,end);
     box.textContent=b>a?"Duración del evento: "+durationMinutes(a.toISOString(),b.toISOString()):"La hora de finalización debe ser posterior al inicio.";
   }
-  ["eventDate","eventStart","eventEnd"].forEach(id=>$(id).addEventListener("input",updateEventDurationPreview));
+  ["eventDate","eventEndDate","eventStart","eventEnd"].forEach(id=>$(id).addEventListener("input",()=>{if(id==="eventDate"&&$("eventEndDate").value<$("eventDate").value)$("eventEndDate").value=$("eventDate").value;updateEventDurationPreview();}));
   $("recurrenceFrequency").addEventListener("change",()=>{const f=$("recurrenceFrequency").value;$("recurrenceOptions").style.display=f==="none"?"none":"grid";$("weeklyDaysField").style.display=f==="weekly"?"block":"none";});
   $("eventForm").addEventListener("submit",async e=>{
     e.preventDefault();if(state.busy)return;
-    const date=$("eventDate").value,startTime=$("eventStart").value,endTime=$("eventEnd").value;
-    if(!date||!startTime||!endTime){setNotice("eventNotice","Completa la fecha y las horas.","error");return;}
-    const starts=dateAtTime(date,startTime),ends=dateAtTime(date,endTime);
-    if(!(ends>starts)){setNotice("eventNotice","La hora de finalización debe ser posterior a la de inicio.","error");return;}
+    const date=$("eventDate").value,endDate=$("eventEndDate").value,startTime=$("eventStart").value,endTime=$("eventEnd").value;
+    if(!date||!endDate||!startTime||!endTime){setNotice("eventNotice","Completa las fechas y las horas.","error");return;}
+    const starts=dateAtTime(date,startTime),ends=dateAtTime(endDate,endTime);
+    if(!(ends>starts)){setNotice("eventNotice","La fecha y hora de finalización deben ser posteriores al inicio.","error");return;}
     const payload={user_id:state.user.id,title:$("eventTitle").value.trim(),category:$("eventCategory").value,
       starts_at:starts.toISOString(),ends_at:ends.toISOString(),timezone:"Europe/Madrid",
       location_text:$("eventLocation").value.trim()||null,notes:$("eventNotes").value.trim()||null,
