@@ -149,7 +149,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
   <div class="panel auth-card">
     <h1 id="authTitle">Bienvenido</h1><p class="sub" id="authSubtitle">Entra en tu agenda personal.</p>
     <div id="authNotice" class="notice"></div>
-    <form id="authForm">
+    <form id="authForm" onsubmit="return false;">
       <div class="field"><label for="authEmail">Correo electrónico</label><input id="authEmail" type="email" autocomplete="email" required placeholder="tu@email.com"></div>
       <div class="field"><label for="authPassword">Contraseña</label><input id="authPassword" type="password" minlength="6" autocomplete="current-password" required placeholder="Al menos 6 caracteres"></div>
       <button id="authSubmit" class="btn" type="submit" style="width:100%;margin-top:8px">Iniciar sesión</button>
@@ -317,14 +317,21 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
 </div>
 <div id="toast" class="toast"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" onerror="this.onerror=null;this.src='https://unpkg.com/@supabase/supabase-js@2.120.1/dist/umd/supabase.js'"></script>
 <script>
 (() => {
   "use strict";
   const SUPABASE_URL = "https://lvhrtlsdjgowpypbwpsh.supabase.co";
   const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_WINLPPjCz1HZCbavAdmJyA_xCO4Uwt-";
   const LEGACY_KEY = "calendario.events.v1";
-  const { createClient } = window.supabase;
+  const createClient = window.supabase?.createClient;
+  if(typeof createClient!=="function"){
+    const notice=document.getElementById("authNotice");
+    if(notice){notice.textContent="No se ha podido cargar el componente de conexión. Comprueba tu conexión a internet y recarga la página.";
+      notice.className="notice error";}
+    const submit=document.getElementById("authSubmit");if(submit)submit.disabled=true;
+    return;
+  }
   const db = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
   });
@@ -732,14 +739,23 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
   $("saveWorkDefaultLocation").addEventListener("click",saveWorkDefaultLocation);
   $("setupWork2026").addEventListener("click",setupWorkCalendar2026);
 
+  let enteringUserId=null,enteringPromise=null;
   async function enterApp(user){
-    state.user=user; $("userEmail").textContent=user.email||"Cuenta"; $("authView").classList.add("hidden"); $("appView").classList.remove("hidden");
-    await migrateLegacyOnce(); await loadEvents();
+    if(!user)return;
+    if(state.user?.id===user.id && !$("appView").classList.contains("hidden"))return;
+    if(enteringPromise && enteringUserId===user.id)return enteringPromise;
+    enteringUserId=user.id;
+    enteringPromise=(async()=>{
+      state.user=user; $("userEmail").textContent=user.email||"Cuenta"; $("authView").classList.add("hidden"); $("appView").classList.remove("hidden");
+      try{await migrateLegacyOnce();await loadEvents();}
+      catch(err){console.error("Error al cargar la agenda tras iniciar sesión:",err);showToast("Has iniciado sesión, pero no se han podido cargar todos los datos. Recarga la página.");}
+    })();
+    try{await enteringPromise;}finally{enteringPromise=null;enteringUserId=null;}
   }
   $("signOut").addEventListener("click",async()=>{await db.auth.signOut();state.user=null;state.events=[];showAuth("login");});
   db.auth.onAuthStateChange((event,session)=>{
     if(event==="SIGNED_OUT"){state.user=null;$("appView").classList.add("hidden");$("authView").classList.remove("hidden");}
-    else if(session?.user && !state.user){enterApp(session.user);}
+    else if(event==="SIGNED_IN" && session?.user){setTimeout(()=>enterApp(session.user).catch(err=>console.error("Error al abrir la agenda:",err)),0);}
   });
 
   async function migrateLegacyOnce(){
@@ -1310,8 +1326,11 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
   document.addEventListener("visibilitychange",()=>{if(!document.hidden&&state.user)loadEvents();});
   (async()=>{
     showAuth("login");
-    const {data:{session}}=await db.auth.getSession();
-    if(session?.user)await enterApp(session.user);
+    try{
+      const {data:{session},error}=await db.auth.getSession();
+      if(error)throw error;
+      if(session?.user)await enterApp(session.user);
+    }catch(err){console.error("No se pudo recuperar la sesión:",err);setNotice("authNotice","No se ha podido comprobar tu sesión. Revisa la conexión y vuelve a intentarlo.","error");}
   })();
 })();
 </script>
