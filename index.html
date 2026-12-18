@@ -297,7 +297,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
         <div class="field full"><label for="eventLocation">Ubicación (opcional)</label><input id="eventLocation" maxlength="500" placeholder="Dirección o lugar"></div>
         <div class="field"><label for="prepMinutes">Preparación (min)</label><input id="prepMinutes" type="number" min="0" max="1440" value="0"></div>
         <div class="field"><label for="travelBefore">Desplazamiento antes (min)</label><input id="travelBefore" type="number" min="0" max="1440" value="0"></div>
-        <div class="field"><label for="travelAfter">Desplazamiento después (min)</label><input id="travelAfter" type="number" min="0" max="1440" value="0"></div>
+        <div class="field"><label for="travelAfter">Tiempo para estar listo para salir (min)</label><input id="travelAfter" type="number" min="0" max="1440" value="0"><div style="font-size:11px;color:var(--muted);margin-top:4px">Tiempo desde que termina la actividad hasta que puedes iniciar la ruta: ducharte, cambiarte, recoger tus cosas o llegar al coche. Se suma antes del tiempo de ruta.</div></div>
         <div class="field full"><label for="eventNotes">Notas (opcional)</label><textarea id="eventNotes" maxlength="5000" placeholder="Detalles que quieras recordar…"></textarea></div>
         <div id="recurrenceFields" class="field full" style="border-top:1px solid var(--line);padding-top:12px;margin-top:8px">
           <label for="recurrenceFrequency">Repetición</label>
@@ -908,7 +908,8 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
       b.occurrenceId||b.id||b.starts_at,b.starts_at,b.ends_at,b.location_text||"",bm.before,bm.after].join("|");
   }
   function routeCacheKey(a,b){
-    return [String(a.location_text||"").trim().toLocaleLowerCase("es"),String(b.location_text||"").trim().toLocaleLowerCase("es"),a.ends_at].join("|");
+    const departure=new Date(a.ends_at).getTime()+(Number(a.travel_after_minutes)||0)*60000;
+    return [String(a.location_text||"").trim().toLocaleLowerCase("es"),String(b.location_text||"").trim().toLocaleLowerCase("es"),departure].join("|");
   }
   function isWorkToWorkPair(a,b){
     return !!(a?.isWorkShift&&b?.isWorkShift);
@@ -1086,7 +1087,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
             continue;
           }
           try{
-            const departure=new Date(a.ends_at),now=new Date(),sevenDays=new Date(now.getTime()+7*86400000);
+            const departure=new Date(new Date(a.ends_at).getTime()+(Number(a.travel_after_minutes)||0)*60000),now=new Date(),sevenDays=new Date(now.getTime()+7*86400000);
             const body={origin,destination};
             if(departure>now&&departure<=sevenDays)body.departureTime=departure.toISOString();
             requests++;
