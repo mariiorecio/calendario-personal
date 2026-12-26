@@ -1589,8 +1589,6 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
       $("vacationResults").innerHTML='<div class="vacation-empty">No hay propuestas válidas para este año con las restricciones aplicadas.</div>';
       return;
     }
-    const dfUsed=distinct.length?distinct[0].first.extras.filter(x=>x.type==="DF").length+distinct[0].second.extras.filter(x=>x.type==="DF").length:0;
-    const apUsed=distinct.length&&(distinct[0].first.apUsed||distinct[0].second.apUsed);
     $("vacationStatus").textContent="Análisis terminado. Se han encontrado "+distinct.length+" combinaciones distintas y se muestran hasta 3 por nivel. Cada propuesta respeta los 15 días de vacaciones de cada semestre, un máximo de 2 DF por semestre y un único AP vinculable en todo el año. Las DF no utilizadas y el AP vinculable reservado quedan disponibles.";
     $("vacationResults").innerHTML=tiers.map((tier,tierIndex)=>{
       return '<section class="vacation-tier"><div class="vacation-tier-head"><div><h2>'+tier.title+'</h2><p>'+tier.description+'</p></div><span class="vacation-tier-count">'+tier.items.length+' propuestas</span></div>'+tier.items.map((item,index)=>{
