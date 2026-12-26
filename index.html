@@ -1571,7 +1571,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
   $("vacationTab").addEventListener("click",async()=>{
     $("vacationTab").classList.add("active");$("agendaTab").classList.remove("active");$("workTab").classList.remove("active");
     $("vacationSection").classList.add("active");$("agendaSection").classList.remove("active");$("workSection").classList.remove("active");
-    workPlanningYear=Number($("vacationYear").value);$("workPlanningYear").value=String(workPlanningYear);
+    $("vacationYear").value=String(workPlanningYear);$("workPlanningYear").value=String(workPlanningYear);
     await loadWorkDashboard();
     if(workWeekAssignments.length&&workDailyRecords.length)vacationRunOptimizer();
   });
