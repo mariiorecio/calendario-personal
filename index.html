@@ -143,6 +143,13 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
 @media(max-width:560px){.work-tabs{width:100%}.work-tab{flex:1;padding:9px 10px}.work-grid{gap:8px}.work-stat{padding:12px}.work-stat strong{font-size:21px}.work-section{padding:14px}}
 
 .vacation-intro{max-width:780px;margin:0 0 18px;color:var(--muted);font-size:13px;line-height:1.55}
+.vacation-tier{display:grid;gap:10px;margin-top:18px}
+.vacation-tier-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:4px 2px}
+.vacation-tier-head h2{font-size:18px;margin:0 0 4px;letter-spacing:-.025em}
+.vacation-tier-head p{font-size:12px;color:var(--muted);margin:0}
+.vacation-tier-count{font-size:11px;color:var(--muted);background:#f0f3f0;padding:5px 9px;border-radius:20px;white-space:nowrap}
+.vacation-resource-note{font-size:11px;color:var(--muted);border-top:1px solid var(--line);padding-top:10px;margin:12px 0 0}
+
 .vacation-controls{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:16px 0}
 .vacation-controls .field{min-width:150px;margin:0}
 .vacation-results{display:grid;gap:14px;margin-top:18px}
@@ -327,7 +334,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     <div id="vacationStatus" class="work-notice">Selecciona el año y pulsa «Analizar vacaciones». Primero se comprobará que el calendario laboral esté preparado.</div>
     <div id="vacationResults" class="vacation-results"></div>
   </div>
-  <p class="vacation-note">Criterios provisionales: los festivos oficiales de lunes a sábado no consumen días de vacaciones; los sábados se tratan provisionalmente igual que el resto. Los festivos en domingo sí consumen día de vacaciones. Las semanas 5A/5B se consideran bloqueadas para consumir vacaciones, aunque el descanso pueda prolongarse dentro de ellas mediante DF o asunto propio. Confirma siempre la concesión final con la empresa.</p>
+  <p class="vacation-note">Criterios: los festivos oficiales de lunes a viernes no consumen días de vacaciones; los sábados festivos se tratan provisionalmente igual, pendiente de confirmar con la empresa. Los festivos en domingo no amplían las vacaciones. Las semanas 5A/5B quedan bloqueadas para consumir vacaciones, también en los tramos parciales de enero y diciembre, aunque el descanso pueda prolongarse dentro de ellas mediante DF o asunto propio. Confirma siempre la concesión final con la empresa.</p>
 </section>
 
 <div id="eventBackdrop" class="modal-backdrop">
@@ -1476,7 +1483,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     if(list.some(x=>x.key===key))return;
     plan.key=key;list.push(plan);
     list.sort((a,b)=>b.score-a.score);
-    if(list.length>24)list.length=24;
+    if(list.length>48)list.length=48;
   }
   function vacationGenerateSemester(year,semester,holidays,blocked,workMap){
     const bounds=vacationSemesterBounds(year,semester),period15=[],period8=[],period7=[];
@@ -1509,7 +1516,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
           best=Math.max(best,vacationLongestBreak(plan,semester,workMap).days);
         }
         return {period:p,rank:best};
-      }).sort((a,b)=>b.rank-a.rank).slice(0,32).map(x=>x.period);
+      }).sort((a,b)=>b.rank-a.rank).slice(0,48).map(x=>x.period);
     }
     const top8=rankPeriods(period8,2),top7=rankPeriods(period7,2);
     top8.forEach(p8=>top7.forEach(p7=>{
@@ -1551,26 +1558,48 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
       $("vacationStatus").textContent="No hay un calendario laboral completo cargado para "+year+". Abre Trabajo, selecciona ese año y comprueba que esté preparado.";
       return;
     }
-    $("vacationStatus").textContent="Analizando combinaciones de "+year+" con tus turnos, descansos y festivos…";
+    $("vacationStatus").textContent="Analizando y comparando combinaciones de "+year+" con tus turnos, descansos y festivos…";
     const holidays=vacationHolidayData(),blocked=vacationBlockedWeekDates(),workMap=vacationWorkMap();
     const first=vacationGenerateSemester(year,1,holidays,blocked,workMap),second=vacationGenerateSemester(year,2,holidays,blocked,workMap);
-    const annual=[];
+    const annual=[],seen=new Set();
     [first.withoutAP,first.withAP].forEach(a=>[second.withoutAP,second.withAP].forEach(b=>{
-      if(a.length&&b.length&&!(a[0].apUsed&&b[0].apUsed)){
-        a.slice(0,12).forEach(x=>b.slice(0,12).forEach(y=>annual.push({first:x,second:y,score:x.score+y.score})));
-      }
+      a.forEach(x=>b.forEach(y=>{
+        if(x.apUsed&&y.apUsed)return;
+        const key=x.key+"||"+y.key;
+        if(seen.has(key))return;
+        seen.add(key);
+        annual.push({first:x,second:y,score:x.score+y.score});
+      }));
     }));
-    annual.sort((a,b)=>b.score-a.score);
-    const best=annual.slice(0,8);
-    if(!best.length){
+    annual.sort((a,b)=>b.score-a.score||a.first.key.localeCompare(b.first.key)||a.second.key.localeCompare(b.second.key));
+    // Se priorizan puntuaciones altas, pero cada alternativa debe cambiar las fechas de vacaciones.
+    const distinct=[];
+    for(const item of annual){
+      const signature=[item.first.periods.map(p=>p.start+"/"+p.end).join(","),item.second.periods.map(p=>p.start+"/"+p.end).join(",")].join("||");
+      if(distinct.some(x=>x.signature===signature))continue;
+      distinct.push({...item,signature});
+    }
+    const tiers=[
+      {title:"Mejores combinaciones",description:"Las propuestas con más días consecutivos de descanso.",items:distinct.slice(0,3)},
+      {title:"Alternativas opcionales",description:"Otras fechas interesantes, con un aprovechamiento algo menor o una distribución distinta.",items:distinct.slice(3,6)},
+      {title:"Últimas alternativas",description:"Más combinaciones válidas por si las anteriores no encajan con tus planes.",items:distinct.slice(6,9)}
+    ].filter(t=>t.items.length);
+    if(!tiers.length){
       $("vacationStatus").textContent="No se han encontrado combinaciones con los datos actuales. Revisa que el calendario anual esté completo y que las semanas 5A/5B estén identificadas.";
       $("vacationResults").innerHTML='<div class="vacation-empty">No hay propuestas válidas para este año con las restricciones aplicadas.</div>';
       return;
     }
-    $("vacationStatus").textContent="Análisis terminado. Se muestran las 8 mejores combinaciones encontradas. Cada semestre conserva sus 15 días de vacaciones; se pueden vincular hasta 2 DF y el asunto propio vinculable se usa como máximo una vez en todo el año. Las DF no vinculadas quedan disponibles para disfrutarlas sueltas.";
-    $("vacationResults").innerHTML=best.map((item,index)=>{
-      const provisional=item.first.periods.some(p=>p.provisional)||item.second.periods.some(p=>p.provisional);
-      return '<article class="panel vacation-result"><div class="vacation-result-head"><div><div class="vacation-result-title">Propuesta '+(index+1)+(provisional?' · pendiente de confirmar':'')+'</div><div class="sub" style="font-size:12px;margin-top:4px">'+item.first.format+' en el primer semestre · '+item.second.format+' en el segundo</div></div><div class="vacation-score">'+item.score+' días</div></div><div class="vacation-semesters">'+vacationRenderPlan(item.first)+vacationRenderPlan(item.second)+'</div></article>';
+    const dfUsed=distinct.length?distinct[0].first.extras.filter(x=>x.type==="DF").length+distinct[0].second.extras.filter(x=>x.type==="DF").length:0;
+    const apUsed=distinct.length&&(distinct[0].first.apUsed||distinct[0].second.apUsed);
+    $("vacationStatus").textContent="Análisis terminado. Se han encontrado "+distinct.length+" combinaciones distintas y se muestran hasta 3 por nivel. Cada propuesta respeta los 15 días de vacaciones de cada semestre, un máximo de 2 DF por semestre y un único AP vinculable en todo el año. Las DF no utilizadas y el AP vinculable reservado quedan disponibles.";
+    $("vacationResults").innerHTML=tiers.map((tier,tierIndex)=>{
+      return '<section class="vacation-tier"><div class="vacation-tier-head"><div><h2>'+tier.title+'</h2><p>'+tier.description+'</p></div><span class="vacation-tier-count">'+tier.items.length+' propuestas</span></div>'+tier.items.map((item,index)=>{
+        const provisional=item.first.periods.some(p=>p.provisional)||item.second.periods.some(p=>p.provisional);
+        const dfCount=item.first.extras.filter(x=>x.type==="DF").length+item.second.extras.filter(x=>x.type==="DF").length;
+        const usesAP=item.first.apUsed||item.second.apUsed;
+        const apText=usesAP?"AP vinculable utilizado":"AP vinculable disponible";
+        return '<article class="panel vacation-result"><div class="vacation-result-head"><div><div class="vacation-result-title">Propuesta '+(index+1)+(provisional?' · sábado festivo por confirmar':'')+'</div><div class="sub" style="font-size:12px;margin-top:4px">'+item.first.format+' en el primer semestre · '+item.second.format+' en el segundo</div></div><div class="vacation-score">'+item.score+' días</div></div><div class="vacation-semesters">'+vacationRenderPlan(item.first)+vacationRenderPlan(item.second)+'</div><p class="vacation-resource-note"><strong>Recursos anuales:</strong> '+dfCount+' de 4 DF vinculadas · '+(4-dfCount)+' DF disponibles para días sueltos · '+apText+'. Los otros 2 AP sueltos no se incluyen en el cálculo.</p></article>';
+      }).join("")+'</section>';
     }).join("");
   }
   $("vacationTab").addEventListener("click",async()=>{
