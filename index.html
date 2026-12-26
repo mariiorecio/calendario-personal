@@ -141,6 +141,35 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
 
 @media(max-width:850px){.work-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.work-tabs{width:100%}.work-tab{flex:1;padding:9px 10px}.work-grid{gap:8px}.work-stat{padding:12px}.work-stat strong{font-size:21px}.work-section{padding:14px}}
+
+.vacation-intro{max-width:780px;margin:0 0 18px;color:var(--muted);font-size:13px;line-height:1.55}
+.vacation-tier{display:grid;gap:10px;margin-top:18px}
+.vacation-tier-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:4px 2px}
+.vacation-tier-head h2{font-size:18px;margin:0 0 4px;letter-spacing:-.025em}
+.vacation-tier-head p{font-size:12px;color:var(--muted);margin:0}
+.vacation-tier-count{font-size:11px;color:var(--muted);background:#f0f3f0;padding:5px 9px;border-radius:20px;white-space:nowrap}
+.vacation-resource-note{font-size:11px;color:var(--muted);border-top:1px solid var(--line);padding-top:10px;margin:12px 0 0}
+
+.vacation-controls{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:16px 0}
+.vacation-controls .field{min-width:150px;margin:0}
+.vacation-results{display:grid;gap:14px;margin-top:18px}
+.vacation-result{padding:18px}
+.vacation-result-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.vacation-result-title{font-size:16px;font-weight:800}
+.vacation-score{font-size:24px;font-weight:800;color:var(--green);letter-spacing:-.04em}
+.vacation-semesters{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.vacation-semester{background:#f7faf7;border:1px solid var(--line);border-radius:13px;padding:13px;min-width:0}
+.vacation-semester h3{margin:0 0 8px;font-size:13px}
+.vacation-semester p{margin:5px 0;font-size:12px;color:#53645a;line-height:1.5}
+.vacation-days{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}
+.vacation-chip{display:inline-flex;align-items:center;border-radius:8px;padding:5px 8px;font-size:11px;font-weight:700;background:#e8f1ea;color:#315b43}
+.vacation-chip.df{background:#e8edf8;color:#405985}
+.vacation-chip.ap{background:#fff1df;color:#8a5a20}
+.vacation-chip.warn{background:#fff3e5;color:#8a5a20}
+.vacation-note{font-size:11px;color:var(--muted);line-height:1.5;margin-top:12px}
+.vacation-empty{padding:18px;border:1px dashed #cfd8d0;border-radius:14px;color:var(--muted);font-size:13px}
+@media(max-width:650px){.vacation-semesters{grid-template-columns:1fr}.vacation-result{padding:14px}}
+
 </style>
 </head>
 <body>
@@ -166,7 +195,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
   </header>
 
   <div class="work-tabs" role="tablist" aria-label="Secciones principales">
-    <button id="agendaTab" class="work-tab active" type="button">Agenda</button><button id="workTab" class="work-tab" type="button">Trabajo</button>
+    <button id="agendaTab" class="work-tab active" type="button">Agenda</button><button id="workTab" class="work-tab" type="button">Trabajo</button><button id="vacationTab" class="work-tab" type="button">Vacaciones</button>
   </div>
   <div id="agendaSection" class="work-view active">
   <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin-bottom:22px">
@@ -283,6 +312,30 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     <p class="footer-note">Los datos laborales se guardan en tu cuenta y son independientes de los eventos de tu agenda.</p>
   </section>
 
+
+
+<section id="vacationSection" class="work-view">
+  <div class="work-page-head">
+    <div><h1>Optimizador de vacaciones</h1><p class="sub">Encuentra las combinaciones que te permiten enlazar más días sin trabajar.</p></div>
+    <div class="field" style="min-width:130px;margin:0"><label for="vacationYear">Año del calendario</label><select id="vacationYear"><option value="2026">2026</option><option value="2027" selected>2027</option></select></div>
+  </div>
+  <p class="vacation-intro">El análisis utiliza las jornadas, descansos, festivos y semanas 5A/5B de tu calendario laboral guardado. No modifica tus turnos ni solicita vacaciones a la empresa: genera propuestas para que puedas revisarlas.</p>
+  <div class="work-grid work-overview">
+    <div class="work-stat"><small>Vacaciones anuales</small><strong>30 días</strong></div>
+    <div class="work-stat"><small>Asunto propio vinculable</small><strong>1 día</strong></div>
+    <div class="work-stat"><small>Devoluciones de festivo</small><strong>4 DF</strong></div>
+    <div class="work-stat"><small>Distribución</small><strong>15 + 15</strong></div>
+  </div>
+  <div class="panel work-section">
+    <div class="work-page-head" style="margin-bottom:8px">
+      <div><h2>Buscar las mejores combinaciones</h2><p class="sub" style="font-size:12px">Se comparan vacaciones de 15 días o periodos fraccionados de 8 + 7, con hasta dos DF por semestre y un único asunto propio vinculable en todo el año.</p></div>
+      <button id="runVacationOptimizer" class="btn" type="button">Analizar vacaciones</button>
+    </div>
+    <div id="vacationStatus" class="work-notice">Selecciona el año y pulsa «Analizar vacaciones». Primero se comprobará que el calendario laboral esté preparado.</div>
+    <div id="vacationResults" class="vacation-results"></div>
+  </div>
+  <p class="vacation-note">Criterios: los festivos oficiales de lunes a viernes no consumen días de vacaciones; los sábados festivos se tratan provisionalmente igual, pendiente de confirmar con la empresa. Los festivos en domingo no amplían las vacaciones. Las semanas 5A/5B quedan bloqueadas para consumir vacaciones, también en los tramos parciales de enero y diciembre, aunque el descanso pueda prolongarse dentro de ellas mediante DF o asunto propio. Confirma siempre la concesión final con la empresa.</p>
+</section>
 
 <div id="eventBackdrop" class="modal-backdrop">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
@@ -1327,6 +1380,241 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     finally{setBusy(false);}
   });
   document.addEventListener("visibilitychange",()=>{if(!document.hidden&&state.user)loadEvents();});
+
+  // Optimizador de vacaciones: utiliza los registros laborales ya cargados, sin alterar el calendario.
+  function vacationDateKey(date){return date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0")+"-"+String(date.getDate()).padStart(2,"0");}
+  function vacationDateFromKey(key){return new Date(key+"T12:00:00");}
+  function vacationAddDays(key,amount){const d=vacationDateFromKey(key);d.setDate(d.getDate()+amount);return vacationDateKey(d);}
+  function vacationDaysBetween(a,b){return Math.round((vacationDateFromKey(b)-vacationDateFromKey(a))/86400000);}
+  function vacationFormatDate(key){return vacationDateFromKey(key).toLocaleDateString("es-ES",{day:"numeric",month:"short"});}
+  function vacationRangeText(a,b){return vacationFormatDate(a)+" – "+vacationFormatDate(b);}
+  function vacationSemesterBounds(year,semester){return semester===1?{start:year+"-01-01",end:year+"-06-30"}:{start:year+"-07-01",end:year+"-12-31"};}
+  function vacationHolidayData(){
+    const holidays=new Set();
+    Object.keys(workSpecialByDate||{}).forEach(key=>{if(workSpecialByDate[key]?.store_closed)holidays.add(key);});
+    (workDailyRecords||[]).forEach(row=>{if(row.day_status==="holiday")holidays.add(row.work_date);});
+    return holidays;
+  }
+  function vacationBlockedWeekDates(){
+    const blocked=new Set();
+    (workWeekAssignments||[]).forEach(week=>{
+      if(String(week.store_shift)==="5"){
+        let d=week.starts_on;
+        while(d<=week.ends_on){blocked.add(d);d=vacationAddDays(d,1);}
+      }
+    });
+    return blocked;
+  }
+  function vacationBuildPeriod(start,count,semesterEnd,holidays,blocked){
+    let cursor=start,used=0,provisional=false;
+    const consumed=[];
+    while(used<count && cursor<=semesterEnd){
+      const day=vacationDateFromKey(cursor),dow=day.getDay(),isHoliday=holidays.has(cursor);
+      const saturdayHoliday=isHoliday&&dow===6;
+      if(saturdayHoliday)provisional=true;
+      const skipped=isHoliday&&dow>=1&&dow<=6;
+      if(!skipped){
+        if(blocked.has(cursor))return null;
+        consumed.push(cursor);used++;
+      }
+      cursor=vacationAddDays(cursor,1);
+    }
+    if(used!==count)return null;
+    return {start:start,end:vacationAddDays(cursor,-1),consumed,provisional};
+  }
+  function vacationWorkMap(){
+    const map=new Map();
+    (workDailyRecords||[]).forEach(row=>map.set(row.work_date,row));
+    return map;
+  }
+  function vacationIsWorkDay(key,workMap){
+    const row=workMap.get(key);
+    if(!row)return true; // sin dato laboral: criterio conservador, no dar por libre el día
+    if(row.day_status==="holiday"||row.day_status==="day_off")return false;
+    return Number(row.planned_minutes||0)>0;
+  }
+  function vacationLongestBreak(plan,semester,workMap){
+    const bounds=vacationSemesterBounds(plan.year,semester);
+    const from=vacationAddDays(bounds.start,-14),to=vacationAddDays(bounds.end,14);
+    const leave=new Set();
+    plan.periods.forEach(p=>{let d=p.start;while(d<=p.end){leave.add(d);d=vacationAddDays(d,1);}});
+    plan.extras.forEach(x=>leave.add(x.date));
+    let best=null,runStart=null,runLength=0,runHasLeave=false;
+    for(let d=from;d<=to;d=vacationAddDays(d,1)){
+      const free=!vacationIsWorkDay(d,workMap)||leave.has(d);
+      if(free){if(runStart===null){runStart=d;runLength=0;runHasLeave=false;}runLength++;if(leave.has(d))runHasLeave=true;}
+      else{
+        if(runHasLeave&&(!best||runLength>best.days))best={start:runStart,end:vacationAddDays(d,-1),days:runLength};
+        runStart=null;runLength=0;runHasLeave=false;
+      }
+    }
+    if(runHasLeave&&(!best||runLength>best.days))best={start:runStart,end:to,days:runLength};
+    return best||{start:null,end:null,days:0};
+  }
+  function vacationAttachExtras(periods,dfAlloc,dfBefore,apChoice,holidays,workMap){
+    const extras=[];
+    periods.forEach((p,index)=>{
+      const count=dfAlloc[index]||0,before=dfBefore[index]||0,after=count-before;
+      for(let n=0;n<before;n++)extras.push({date:vacationAddDays(p.start,-(before-n)),type:"DF",period:index});
+      for(let n=1;n<=after;n++)extras.push({date:vacationAddDays(p.end,n),type:"DF",period:index});
+    });
+    if(apChoice){
+      const p=periods[apChoice.period],dfCount=dfAlloc[apChoice.period]||0,before=dfBefore[apChoice.period]||0,after=dfCount-before;
+      const date=apChoice.side==="before"?vacationAddDays(p.start,-(before+1)):vacationAddDays(p.end,after+1);
+      extras.push({date,type:"AP",period:apChoice.period});
+    }
+    const dates=new Set();
+    for(const item of extras){
+      if(dates.has(item.date)||holidays.has(item.date)||!vacationIsWorkDay(item.date,workMap))return null;
+      dates.add(item.date);
+      if(periods.some(p=>item.date>=p.start&&item.date<=p.end))return null;
+    }
+    return extras;
+  }
+  function vacationPlanKey(plan){
+    return plan.periods.map(p=>p.start+"/"+p.end).join("|")+"|"+plan.extras.map(x=>x.type+x.date).sort().join("|");
+  }
+  function vacationAddPlan(list,plan,semester,workMap){
+    const breakInfo=vacationLongestBreak(plan,semester,workMap);
+    if(!breakInfo.days)return;
+    plan.breakInfo=breakInfo;
+    plan.score=breakInfo.days;
+    const key=vacationPlanKey(plan);
+    if(list.some(x=>x.key===key))return;
+    plan.key=key;list.push(plan);
+    list.sort((a,b)=>b.score-a.score);
+    if(list.length>48)list.length=48;
+  }
+  function vacationGenerateSemester(year,semester,holidays,blocked,workMap){
+    const bounds=vacationSemesterBounds(year,semester),period15=[],period8=[],period7=[];
+    for(let d=bounds.start;d<=bounds.end;d=vacationAddDays(d,1)){
+      const p15=vacationBuildPeriod(d,15,bounds.end,holidays,blocked);if(p15)period15.push(p15);
+      const p8=vacationBuildPeriod(d,8,bounds.end,holidays,blocked);if(p8)period8.push(p8);
+      const p7=vacationBuildPeriod(d,7,bounds.end,holidays,blocked);if(p7)period7.push(p7);
+    }
+    const withoutAP=[],withAP=[];
+    // Vacaciones en un único bloque de 15 días.
+    period15.forEach(p=>{
+      for(let dfTotal=0;dfTotal<=2;dfTotal++){
+        for(let before=0;before<=dfTotal;before++){
+          const alloc=[dfTotal],beforeAlloc=[before];
+          [null,{period:0,side:"before"},{period:0,side:"after"}].forEach(ap=>{
+            const extras=vacationAttachExtras([p],alloc,beforeAlloc,ap,holidays,workMap);if(!extras)return;
+            const plan={year,semester,periods:[p],extras,apUsed:!!ap,format:"15 días consecutivos"};
+            vacationAddPlan(ap?withAP:withoutAP,plan,semester,workMap);
+          });
+        }
+      }
+    });
+    // Para el fraccionamiento, primero se conservan los periodos individuales con mejor encaje laboral.
+    function rankPeriods(items,dfCount){
+      return items.map(p=>{
+        let best=0;
+        for(let before=0;before<=dfCount;before++){
+          const extras=vacationAttachExtras([p],[dfCount],[before],null,holidays,workMap);if(!extras)continue;
+          const plan={year,semester,periods:[p],extras,apUsed:false,format:"periodo"};
+          best=Math.max(best,vacationLongestBreak(plan,semester,workMap).days);
+        }
+        return {period:p,rank:best};
+      }).sort((a,b)=>b.rank-a.rank).slice(0,48).map(x=>x.period);
+    }
+    const top8=rankPeriods(period8,2),top7=rankPeriods(period7,2);
+    top8.forEach(p8=>top7.forEach(p7=>{
+      if(!(vacationAddDays(p8.end,1)<p7.start||vacationAddDays(p7.end,1)<p8.start))return;
+      const periods=[p8,p7].sort((a,b)=>a.start.localeCompare(b.start));
+      const original8Index=periods[0]===p8?0:1;
+      for(let dfTotal=0;dfTotal<=2;dfTotal++){
+        for(let df8=0;df8<=dfTotal;df8++){
+          const dfAlloc=periods.map((p,i)=>i===original8Index?df8:dfTotal-df8);
+          for(let before0=0;before0<=dfAlloc[0];before0++){
+            for(let before1=0;before1<=dfAlloc[1];before1++){
+              const beforeAlloc=[before0,before1];
+              const apChoices=[null];
+              periods.forEach((p,index)=>{apChoices.push({period:index,side:"before"},{period:index,side:"after"});});
+              apChoices.forEach(ap=>{
+                const extras=vacationAttachExtras(periods,dfAlloc,beforeAlloc,ap,holidays,workMap);if(!extras)return;
+                const plan={year,semester,periods,extras,apUsed:!!ap,format:"Fraccionadas 8 + 7"};
+                vacationAddPlan(ap?withAP:withoutAP,plan,semester,workMap);
+              });
+            }
+          }
+        }
+      }
+    }));
+    return {withoutAP,withAP,periodCounts:{15:period15.length,8:period8.length,7:period7.length}};
+  }
+  function vacationRenderPlan(plan){
+    const periods=plan.periods.map((p,i)=>'<p><strong>Vacaciones '+(i+1)+':</strong> '+vacationRangeText(p.start,p.end)+' · '+p.consumed.length+' días consumidos</p>').join("");
+    const extras=plan.extras.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(x=>'<span class="vacation-chip '+(x.type==="DF"?"df":"ap")+'">'+x.type+' · '+vacationFormatDate(x.date)+'</span>').join("");
+    const status=plan.periods.some(p=>p.provisional)?'<span class="vacation-chip warn">Sábado festivo provisional</span>':'';
+    const breakText=plan.breakInfo.start?vacationRangeText(plan.breakInfo.start,plan.breakInfo.end):"Sin tramo calculable";
+    const dfUsed=plan.extras.filter(x=>x.type==="DF").length;
+    return '<div class="vacation-semester"><h3>'+ (plan.semester===1?"Primer semestre":"Segundo semestre") +'</h3>'+periods+'<p><strong>Descanso consecutivo máximo:</strong> '+plan.breakInfo.days+' días ('+breakText+')</p><div class="vacation-days">'+extras+status+'</div><p>Formato: '+plan.format+'. DF vinculadas: '+dfUsed+' de 2; las restantes quedan disponibles para disfrutarlas sueltas. '+(plan.apUsed?"Se utiliza aquí el asunto propio vinculable.":"Se reserva el asunto propio vinculable.")+'</p></div>';
+  }
+  function vacationRunOptimizer(){
+    const year=Number($("vacationYear").value);
+    $("vacationResults").innerHTML="";
+    if(!workWeekAssignments.length||!workDailyRecords.length||workPlanningYear!==year){
+      $("vacationStatus").textContent="No hay un calendario laboral completo cargado para "+year+". Abre Trabajo, selecciona ese año y comprueba que esté preparado.";
+      return;
+    }
+    $("vacationStatus").textContent="Analizando y comparando combinaciones de "+year+" con tus turnos, descansos y festivos…";
+    const holidays=vacationHolidayData(),blocked=vacationBlockedWeekDates(),workMap=vacationWorkMap();
+    const first=vacationGenerateSemester(year,1,holidays,blocked,workMap),second=vacationGenerateSemester(year,2,holidays,blocked,workMap);
+    const annual=[],seen=new Set();
+    [first.withoutAP,first.withAP].forEach(a=>[second.withoutAP,second.withAP].forEach(b=>{
+      a.forEach(x=>b.forEach(y=>{
+        if(x.apUsed&&y.apUsed)return;
+        const key=x.key+"||"+y.key;
+        if(seen.has(key))return;
+        seen.add(key);
+        annual.push({first:x,second:y,score:x.score+y.score});
+      }));
+    }));
+    annual.sort((a,b)=>b.score-a.score||a.first.key.localeCompare(b.first.key)||a.second.key.localeCompare(b.second.key));
+    // Se priorizan puntuaciones altas, pero cada alternativa debe cambiar las fechas de vacaciones.
+    const distinct=[];
+    for(const item of annual){
+      const signature=[item.first.periods.map(p=>p.start+"/"+p.end).join(","),item.second.periods.map(p=>p.start+"/"+p.end).join(",")].join("||");
+      if(distinct.some(x=>x.signature===signature))continue;
+      distinct.push({...item,signature});
+    }
+    const tiers=[
+      {title:"Mejores combinaciones",description:"Las propuestas con más días consecutivos de descanso.",items:distinct.slice(0,3)},
+      {title:"Alternativas opcionales",description:"Otras fechas interesantes, con un aprovechamiento algo menor o una distribución distinta.",items:distinct.slice(3,6)},
+      {title:"Últimas alternativas",description:"Más combinaciones válidas por si las anteriores no encajan con tus planes.",items:distinct.slice(6,9)}
+    ].filter(t=>t.items.length);
+    if(!tiers.length){
+      $("vacationStatus").textContent="No se han encontrado combinaciones con los datos actuales. Revisa que el calendario anual esté completo y que las semanas 5A/5B estén identificadas.";
+      $("vacationResults").innerHTML='<div class="vacation-empty">No hay propuestas válidas para este año con las restricciones aplicadas.</div>';
+      return;
+    }
+    $("vacationStatus").textContent="Análisis terminado. Se han encontrado "+distinct.length+" combinaciones distintas y se muestran hasta 3 por nivel. Cada propuesta respeta los 15 días de vacaciones de cada semestre, un máximo de 2 DF por semestre y un único AP vinculable en todo el año. Las DF no utilizadas y el AP vinculable reservado quedan disponibles.";
+    $("vacationResults").innerHTML=tiers.map((tier,tierIndex)=>{
+      return '<section class="vacation-tier"><div class="vacation-tier-head"><div><h2>'+tier.title+'</h2><p>'+tier.description+'</p></div><span class="vacation-tier-count">'+tier.items.length+' propuestas</span></div>'+tier.items.map((item,index)=>{
+        const provisional=item.first.periods.some(p=>p.provisional)||item.second.periods.some(p=>p.provisional);
+        const dfCount=item.first.extras.filter(x=>x.type==="DF").length+item.second.extras.filter(x=>x.type==="DF").length;
+        const usesAP=item.first.apUsed||item.second.apUsed;
+        const apText=usesAP?"AP vinculable utilizado":"AP vinculable disponible";
+        return '<article class="panel vacation-result"><div class="vacation-result-head"><div><div class="vacation-result-title">Propuesta '+(index+1)+(provisional?' · sábado festivo por confirmar':'')+'</div><div class="sub" style="font-size:12px;margin-top:4px">'+item.first.format+' en el primer semestre · '+item.second.format+' en el segundo</div></div><div class="vacation-score">'+item.score+' días</div></div><div class="vacation-semesters">'+vacationRenderPlan(item.first)+vacationRenderPlan(item.second)+'</div><p class="vacation-resource-note"><strong>Recursos anuales:</strong> '+dfCount+' de 4 DF vinculadas · '+(4-dfCount)+' DF disponibles para días sueltos · '+apText+'. Los otros 2 AP sueltos no se incluyen en el cálculo.</p></article>';
+      }).join("")+'</section>';
+    }).join("");
+  }
+  $("vacationTab").addEventListener("click",async()=>{
+    $("vacationTab").classList.add("active");$("agendaTab").classList.remove("active");$("workTab").classList.remove("active");
+    $("vacationSection").classList.add("active");$("agendaSection").classList.remove("active");$("workSection").classList.remove("active");
+    $("vacationYear").value=String(workPlanningYear);$("workPlanningYear").value=String(workPlanningYear);
+    await loadWorkDashboard();
+    if(workWeekAssignments.length&&workDailyRecords.length)vacationRunOptimizer();
+  });
+  $("vacationYear").addEventListener("change",async e=>{
+    workPlanningYear=Number(e.target.value);$("workPlanningYear").value=String(workPlanningYear);
+    await loadWorkDashboard();vacationRunOptimizer();
+  });
+  $("runVacationOptimizer").addEventListener("click",vacationRunOptimizer);
+  $("agendaTab").addEventListener("click",()=>{$("vacationTab").classList.remove("active");$("vacationSection").classList.remove("active");});
+  $("workTab").addEventListener("click",()=>{$("vacationTab").classList.remove("active");$("vacationSection").classList.remove("active");});
+
   (async()=>{
     showAuth("login");
     try{
