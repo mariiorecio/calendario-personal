@@ -1488,13 +1488,15 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     const withoutAP=[],withAP=[];
     // Vacaciones en un único bloque de 15 días.
     period15.forEach(p=>{
-      for(let before=0;before<=2;before++){
-        const alloc=[2],beforeAlloc=[before];
-        [null,{period:0,side:"before"},{period:0,side:"after"}].forEach(ap=>{
-          const extras=vacationAttachExtras([p],alloc,beforeAlloc,ap,holidays,workMap);if(!extras)return;
-          const plan={year,semester,periods:[p],extras,apUsed:!!ap,format:"15 días consecutivos"};
-          vacationAddPlan(ap?withAP:withoutAP,plan,semester,workMap);
-        });
+      for(let dfTotal=0;dfTotal<=2;dfTotal++){
+        for(let before=0;before<=dfTotal;before++){
+          const alloc=[dfTotal],beforeAlloc=[before];
+          [null,{period:0,side:"before"},{period:0,side:"after"}].forEach(ap=>{
+            const extras=vacationAttachExtras([p],alloc,beforeAlloc,ap,holidays,workMap);if(!extras)return;
+            const plan={year,semester,periods:[p],extras,apUsed:!!ap,format:"15 días consecutivos"};
+            vacationAddPlan(ap?withAP:withoutAP,plan,semester,workMap);
+          });
+        }
       }
     });
     // Para el fraccionamiento, primero se conservan los periodos individuales con mejor encaje laboral.
@@ -1514,18 +1516,20 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
       if(!(p8.end<p7.start||p7.end<p8.start))return;
       const periods=[p8,p7].sort((a,b)=>a.start.localeCompare(b.start));
       const original8Index=periods[0]===p8?0:1;
-      for(let df8=0;df8<=2;df8++){
-        const dfAlloc=periods.map((p,i)=>i===original8Index?df8:2-df8);
-        for(let before0=0;before0<=dfAlloc[0];before0++){
-          for(let before1=0;before1<=dfAlloc[1];before1++){
-            const beforeAlloc=[before0,before1];
-            const apChoices=[null];
-            periods.forEach((p,index)=>{apChoices.push({period:index,side:"before"},{period:index,side:"after"});});
-            apChoices.forEach(ap=>{
-              const extras=vacationAttachExtras(periods,dfAlloc,beforeAlloc,ap,holidays,workMap);if(!extras)return;
-              const plan={year,semester,periods,extras,apUsed:!!ap,format:"Fraccionadas 8 + 7"};
-              vacationAddPlan(ap?withAP:withoutAP,plan,semester,workMap);
-            });
+      for(let dfTotal=0;dfTotal<=2;dfTotal++){
+        for(let df8=0;df8<=dfTotal;df8++){
+          const dfAlloc=periods.map((p,i)=>i===original8Index?df8:dfTotal-df8);
+          for(let before0=0;before0<=dfAlloc[0];before0++){
+            for(let before1=0;before1<=dfAlloc[1];before1++){
+              const beforeAlloc=[before0,before1];
+              const apChoices=[null];
+              periods.forEach((p,index)=>{apChoices.push({period:index,side:"before"},{period:index,side:"after"});});
+              apChoices.forEach(ap=>{
+                const extras=vacationAttachExtras(periods,dfAlloc,beforeAlloc,ap,holidays,workMap);if(!extras)return;
+                const plan={year,semester,periods,extras,apUsed:!!ap,format:"Fraccionadas 8 + 7"};
+                vacationAddPlan(ap?withAP:withoutAP,plan,semester,workMap);
+              });
+            }
           }
         }
       }
@@ -1537,7 +1541,8 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     const extras=plan.extras.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(x=>'<span class="vacation-chip '+(x.type==="DF"?"df":"ap")+'">'+x.type+' · '+vacationFormatDate(x.date)+'</span>').join("");
     const status=plan.periods.some(p=>p.provisional)?'<span class="vacation-chip warn">Sábado festivo provisional</span>':'';
     const breakText=plan.breakInfo.start?vacationRangeText(plan.breakInfo.start,plan.breakInfo.end):"Sin tramo calculable";
-    return '<div class="vacation-semester"><h3>'+ (plan.semester===1?"Primer semestre":"Segundo semestre") +'</h3>'+periods+'<p><strong>Descanso consecutivo máximo:</strong> '+plan.breakInfo.days+' días ('+breakText+')</p><div class="vacation-days">'+extras+status+'</div><p>Formato: '+plan.format+'. '+(plan.apUsed?"Se utiliza aquí el asunto propio vinculable.":"Se reserva el asunto propio vinculable.")+'</p></div>';
+    const dfUsed=plan.extras.filter(x=>x.type==="DF").length;
+    return '<div class="vacation-semester"><h3>'+ (plan.semester===1?"Primer semestre":"Segundo semestre") +'</h3>'+periods+'<p><strong>Descanso consecutivo máximo:</strong> '+plan.breakInfo.days+' días ('+breakText+')</p><div class="vacation-days">'+extras+status+'</div><p>Formato: '+plan.format+'. DF vinculadas: '+dfUsed+' de 2; las restantes quedan disponibles para disfrutarlas sueltas. '+(plan.apUsed?"Se utiliza aquí el asunto propio vinculable.":"Se reserva el asunto propio vinculable.")+'</p></div>';
   }
   function vacationRunOptimizer(){
     const year=Number($("vacationYear").value);
@@ -1562,7 +1567,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
       $("vacationResults").innerHTML='<div class="vacation-empty">No hay propuestas válidas para este año con las restricciones aplicadas.</div>';
       return;
     }
-    $("vacationStatus").textContent="Análisis terminado. Se muestran las 8 mejores combinaciones encontradas. Cada semestre conserva sus 15 días de vacaciones y sus 2 DF; el asunto propio vinculable se usa como máximo una vez en todo el año.";
+    $("vacationStatus").textContent="Análisis terminado. Se muestran las 8 mejores combinaciones encontradas. Cada semestre conserva sus 15 días de vacaciones; se pueden vincular hasta 2 DF y el asunto propio vinculable se usa como máximo una vez en todo el año. Las DF no vinculadas quedan disponibles para disfrutarlas sueltas.";
     $("vacationResults").innerHTML=best.map((item,index)=>{
       const provisional=item.first.periods.some(p=>p.provisional)||item.second.periods.some(p=>p.provisional);
       return '<article class="panel vacation-result"><div class="vacation-result-head"><div><div class="vacation-result-title">Propuesta '+(index+1)+(provisional?' · pendiente de confirmar':'')+'</div><div class="sub" style="font-size:12px;margin-top:4px">'+item.first.format+' en el primer semestre · '+item.second.format+' en el segundo</div></div><div class="vacation-score">'+item.score+' días</div></div><div class="vacation-semesters">'+vacationRenderPlan(item.first)+vacationRenderPlan(item.second)+'</div></article>';
