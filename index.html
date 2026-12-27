@@ -1518,8 +1518,8 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     });
     // Si el descanso semanal continúa más allá de la ventana, se amplía hasta el primer día laborable.
     merged.forEach(range=>{
-      while(range.start>0&&!context.workDays[range.start-1])range.start--;
-      while(range.end<context.keys.length-1&&!context.workDays[range.end+1])range.end++;
+      while(range.start>0&&(!context.workDays[range.start-1]||leave.has(range.start-1)))range.start--;
+      while(range.end<context.keys.length-1&&(!context.workDays[range.end+1]||leave.has(range.end+1)))range.end++;
     });
     const expanded=[];
     merged.forEach(range=>{
