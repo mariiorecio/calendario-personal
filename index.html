@@ -180,10 +180,11 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     <div id="authNotice" class="notice"></div>
     <form id="authForm" onsubmit="return false;">
       <div class="field"><label for="authEmail">Correo electrónico</label><input id="authEmail" type="email" autocomplete="email" required placeholder="tu@email.com"></div>
-      <div class="field"><label for="authPassword">Contraseña</label><input id="authPassword" type="password" minlength="6" autocomplete="current-password" required placeholder="Al menos 6 caracteres"></div>
+      <div class="field"><label id="authPasswordLabel" for="authPassword">Contraseña</label><input id="authPassword" type="password" minlength="6" autocomplete="current-password" required placeholder="Al menos 6 caracteres"></div>
       <button id="authSubmit" class="btn" type="submit" style="width:100%;margin-top:8px">Iniciar sesión</button>
     </form>
-    <p class="auth-switch"><span id="authSwitchText">¿Aún no tienes cuenta?</span> <button id="authSwitch" class="linkbtn" type="button">Crear cuenta</button></p>
+    <p id="forgotPasswordRow" class="auth-switch" style="margin-top:10px"><button id="forgotPassword" class="linkbtn" type="button">¿Has olvidado tu contraseña?</button></p>
+    <p id="authSwitchRow" class="auth-switch"><span id="authSwitchText">¿Aún no tienes cuenta?</span> <button id="authSwitch" class="linkbtn" type="button">Crear cuenta</button></p>
   </div>
   <p class="footer-note">Tus eventos se guardan de forma privada en tu cuenta.</p>
 </div>
@@ -408,16 +409,35 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
 
   function showAuth(mode="login") {
     state.authMode=mode; $("authView").classList.remove("hidden"); $("appView").classList.add("hidden");
-    const signup=mode==="signup";
-    $("authTitle").textContent=signup?"Crear tu cuenta":"Bienvenido";
-    $("authSubtitle").textContent=signup?"Tu agenda personal estará disponible en tus dispositivos.":"Entra en tu agenda personal.";
-    $("authSubmit").textContent=signup?"Crear cuenta":"Iniciar sesión";
+    const signup=mode==="signup",recovery=mode==="recovery";
+    $("authTitle").textContent=signup?"Crear tu cuenta":recovery?"Crear una contraseña nueva":"Bienvenido";
+    $("authSubtitle").textContent=signup?"Tu agenda personal estará disponible en tus dispositivos.":recovery?"Elige una contraseña nueva para volver a entrar en tu agenda.":"Entra en tu agenda personal.";
+    $("authSubmit").textContent=signup?"Crear cuenta":recovery?"Guardar nueva contraseña":"Iniciar sesión";
     $("authSwitchText").textContent=signup?"¿Ya tienes cuenta?":"¿Aún no tienes cuenta?";
     $("authSwitch").textContent=signup?"Iniciar sesión":"Crear cuenta";
-    $("authPassword").autocomplete=signup?"new-password":"current-password";
+    $("authPasswordLabel").textContent=recovery?"Nueva contraseña":"Contraseña";
+    $("authPassword").placeholder=recovery?"Al menos 6 caracteres":"Al menos 6 caracteres";
+    $("authPassword").autocomplete=(signup||recovery)?"new-password":"current-password";
+    $("authPassword").required=true;
+    $("authPassword").value="";
+    $("authPassword").closest(".field").classList.toggle("hidden",false);
+    $("forgotPasswordRow").classList.toggle("hidden",mode!=="login");
+    $("authSwitchRow").classList.toggle("hidden",recovery);
     setNotice("authNotice","");
   }
   $("authSwitch").addEventListener("click",()=>showAuth(state.authMode==="login"?"signup":"login"));
+  $("forgotPassword").addEventListener("click",async()=>{
+    if(state.busy)return;
+    const email=$("authEmail").value.trim();
+    if(!email){setNotice("authNotice","Escribe primero el correo electrónico de tu cuenta.","error");$("authEmail").focus();return;}
+    setBusy(true);setNotice("authNotice","");
+    try{
+      const {error}=await db.auth.resetPasswordForEmail(email);
+      if(error)throw error;
+      setNotice("authNotice","Si existe una cuenta con ese correo, recibirás un mensaje con un enlace para restablecer la contraseña. Revisa también Spam y Promociones.","");
+    }catch(err){setNotice("authNotice",friendlyError(err),"error");}
+    finally{setBusy(false);}
+  });
   $("authForm").addEventListener("submit",async e=>{
     e.preventDefault(); if(state.busy)return; setBusy(true); setNotice("authNotice","");
     const email=$("authEmail").value.trim(),password=$("authPassword").value;
@@ -427,6 +447,12 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
         if(error)throw error;
         if(data.session){await enterApp(data.session.user);}
         else{setNotice("authNotice","Cuenta creada. Revisa tu correo y confirma la dirección. Después vuelve aquí e inicia sesión.","");}
+      }else if(state.authMode==="recovery"){
+        const {error}=await db.auth.updateUser({password});
+        if(error)throw error;
+        await db.auth.signOut();
+        showAuth("login");
+        setNotice("authNotice","Contraseña actualizada. Ya puedes iniciar sesión con tu nueva contraseña.","");
       }else{
         const {data,error}=await db.auth.signInWithPassword({email,password});
         if(error)throw error; await enterApp(data.user);
@@ -809,8 +835,9 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
   }
   $("signOut").addEventListener("click",async()=>{await db.auth.signOut();state.user=null;state.events=[];showAuth("login");});
   db.auth.onAuthStateChange((event,session)=>{
-    if(event==="SIGNED_OUT"){state.user=null;$("appView").classList.add("hidden");$("authView").classList.remove("hidden");}
-    else if(event==="SIGNED_IN" && session?.user){setTimeout(()=>enterApp(session.user).catch(err=>console.error("Error al abrir la agenda:",err)),0);}
+    if(event==="PASSWORD_RECOVERY"){state.authMode="recovery";setTimeout(()=>showAuth("recovery"),0);}
+    else if(event==="SIGNED_OUT"){state.user=null;$("appView").classList.add("hidden");$("authView").classList.remove("hidden");}
+    else if(event==="SIGNED_IN" && session?.user && state.authMode!=="recovery"){setTimeout(()=>enterApp(session.user).catch(err=>console.error("Error al abrir la agenda:",err)),0);}
   });
 
   async function migrateLegacyOnce(){
@@ -1637,11 +1664,11 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
   $("workTab").addEventListener("click",()=>{$("vacationTab").classList.remove("active");$("vacationSection").classList.remove("active");});
 
   (async()=>{
-    showAuth("login");
+    showAuth(window.location.hash.includes("type=recovery")?"recovery":"login");
     try{
       const {data:{session},error}=await db.auth.getSession();
       if(error)throw error;
-      if(session?.user)await enterApp(session.user);
+      if(session?.user&&state.authMode!=="recovery")await enterApp(session.user);
     }catch(err){console.error("No se pudo recuperar la sesión:",err);setNotice("authNotice","No se ha podido comprobar tu sesión. Revisa la conexión y vuelve a intentarlo.","error");}
   })();
 })();
