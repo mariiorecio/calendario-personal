@@ -1525,31 +1525,8 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     });
     return {totalRestDays,longestBreakDays,longestBreak:longestBreak||{start:null,end:null,days:0},intervals:merged};
   }
-  function vacationAttachExtras(periods,dfAlloc,dfBefore,apChoice,holidays,workMap){
-    const extras=[];
-    periods.forEach((p,index)=>{
-      const count=dfAlloc[index]||0,before=dfBefore[index]||0,after=count-before;
-      for(let n=0;n<before;n++)extras.push({date:vacationAddDays(p.start,-(before-n)),type:"DF",period:index});
-      for(let n=1;n<=after;n++)extras.push({date:vacationAddDays(p.end,n),type:"DF",period:index});
-    });
-    if(apChoice){
-      const p=periods[apChoice.period],dfCount=dfAlloc[apChoice.period]||0,before=dfBefore[apChoice.period]||0,after=dfCount-before;
-      const date=apChoice.side==="before"?vacationAddDays(p.start,-(before+1)):vacationAddDays(p.end,after+1);
-      extras.push({date,type:"AP",period:apChoice.period});
-    }
-    const dates=new Set();
-    for(const item of extras){
-      if(dates.has(item.date)||holidays.has(item.date)||!vacationIsWorkDay(item.date,workMap))return null;
-      dates.add(item.date);
-      if(periods.some(p=>item.date>=p.start&&item.date<=p.end))return null;
-    }
-    return extras;
-  }
-  function vacationPlanKey(plan){
-    return plan.periods.map(p=>p.start+"/"+p.end).join("|")+"|"+plan.extras.map(x=>x.type+x.date).sort().join("|");
-  }
   function vacationAddPlan(list,plan,breakContext){
-    const metrics=vacationBreakMetrics(plan,breakContext);
+    const metrics=plan.metrics||vacationBreakMetrics(plan,breakContext);
     if(!metrics.totalRestDays)return;
     plan.metrics=metrics;
     plan.score=metrics.totalRestDays;
@@ -1690,9 +1667,10 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     }
     const withoutAP15=[],withAP15=[],withoutAPSplit=[],withAPSplit=[];
     const breakContext=vacationBreakContext(year,semester,workMap);
+    [...period15,...period8,...period7].forEach(p=>{p.potential=vacationPeriodPotential(p,breakContext,holidays,workMap);});
     period15.forEach(p=>{
       const periods=[p],baseMetrics=vacationBreakMetrics({periods,extras:[]},breakContext);
-      const potential=vacationPeriodPotential(p,breakContext,holidays,workMap);
+      const potential=p.potential;
       if(vacationCanImproveByPotential(withoutAP15,[potential],baseMetrics,2)){
         const withoutAPPlan=vacationBestExtraPlan(year,semester,periods,false,holidays,workMap,breakContext,"15 días seguidos");
         if(withoutAPPlan)vacationAddPlan(withoutAP15,withoutAPPlan,breakContext);
@@ -1708,7 +1686,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
       if(!(vacationAddDays(p8.end,1)<p7.start||vacationAddDays(p7.end,1)<p8.start))return;
       const periods=[p8,p7].sort((a,b)=>a.start.localeCompare(b.start));
       const baseMetrics=vacationBreakMetrics({periods,extras:[]},breakContext);
-      const potentials=periods.map(p=>vacationPeriodPotential(p,breakContext,holidays,workMap));
+      const potentials=periods.map(p=>p.potential);
       if(vacationCanImproveByPotential(withoutAPSplit,potentials,baseMetrics,2)){
         const withoutAPPlan=vacationBestExtraPlan(year,semester,periods,false,holidays,workMap,breakContext,"Fraccionadas 8 + 7");
         if(withoutAPPlan)vacationAddPlan(withoutAPSplit,withoutAPPlan,breakContext);
