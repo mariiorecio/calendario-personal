@@ -432,7 +432,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     if(!email){setNotice("authNotice","Escribe primero el correo electrónico de tu cuenta.","error");$("authEmail").focus();return;}
     setBusy(true);setNotice("authNotice","");
     try{
-      const {error}=await db.auth.resetPasswordForEmail(email);
+      const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:"https://mariiorecio.github.io/calendario-personal/"});
       if(error)throw error;
       setNotice("authNotice","Si existe una cuenta con ese correo, recibirás un mensaje con un enlace para restablecer la contraseña. Revisa también Spam y Promociones.","");
     }catch(err){setNotice("authNotice",friendlyError(err),"error");}
