@@ -1614,20 +1614,20 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     const breakContext=vacationBreakContext(year,semester,workMap);
     period15.forEach(p=>{
       const periods=[p];
-      const without=vacationBestExtraPlan(year,semester,periods,false,holidays,workMap,breakContext,"15 días seguidos");
-      const with=vacationBestExtraPlan(year,semester,periods,true,holidays,workMap,breakContext,"15 días seguidos");
-      if(without)vacationAddPlan(withoutAP15,without,breakContext);
-      if(with)vacationAddPlan(withAP15,with,breakContext);
+      const withoutAPPlan=vacationBestExtraPlan(year,semester,periods,false,holidays,workMap,breakContext,"15 días seguidos");
+      const withAPPlan=vacationBestExtraPlan(year,semester,periods,true,holidays,workMap,breakContext,"15 días seguidos");
+      if(withoutAPPlan)vacationAddPlan(withoutAP15,withoutAPPlan,breakContext);
+      if(withAPPlan)vacationAddPlan(withAP15,withAPPlan,breakContext);
     });
     // Se prueban todas las parejas 8+7. Para cada pareja se optimiza la colocación
     // de hasta dos DF y, por separado, del AP vinculable.
     period8.forEach(p8=>period7.forEach(p7=>{
       if(!(vacationAddDays(p8.end,1)<p7.start||vacationAddDays(p7.end,1)<p8.start))return;
       const periods=[p8,p7].sort((a,b)=>a.start.localeCompare(b.start));
-      const without=vacationBestExtraPlan(year,semester,periods,false,holidays,workMap,breakContext,"Fraccionadas 8 + 7");
-      const with=vacationBestExtraPlan(year,semester,periods,true,holidays,workMap,breakContext,"Fraccionadas 8 + 7");
-      if(without)vacationAddPlan(withoutAPSplit,without,breakContext);
-      if(with)vacationAddPlan(withAPSplit,with,breakContext);
+      const withoutAPPlan=vacationBestExtraPlan(year,semester,periods,false,holidays,workMap,breakContext,"Fraccionadas 8 + 7");
+      const withAPPlan=vacationBestExtraPlan(year,semester,periods,true,holidays,workMap,breakContext,"Fraccionadas 8 + 7");
+      if(withoutAPPlan)vacationAddPlan(withoutAPSplit,withoutAPPlan,breakContext);
+      if(withAPPlan)vacationAddPlan(withAPSplit,withAPPlan,breakContext);
     }));
     return {withoutAP:[...withoutAP15,...withoutAPSplit],withAP:[...withAP15,...withAPSplit],periodCounts:{15:period15.length,8:period8.length,7:period7.length}};
   }
