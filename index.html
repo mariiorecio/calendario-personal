@@ -1569,6 +1569,42 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     list.splice(low,0,plan);
     if(list.length>48)list.pop();
   }
+  function vacationEvaluateExtraCounts(periods,counts,apUsed,holidays,workMap,breakContext){
+    let apSide=-1;
+    if(apUsed){apSide=counts.findIndex(count=>count>0);if(apSide<0)return null;}
+    const extras=[],dates=new Set();
+    for(let side=0;side<counts.length;side++){
+      const count=counts[side];if(!count)continue;
+      const periodIndex=Math.floor(side/2),before=side%2===0,p=periods[periodIndex];
+      for(let n=1;n<=count;n++){
+        const date=before?vacationAddDays(p.start,-(count-n+1)):vacationAddDays(p.end,n);
+        if(dates.has(date)||holidays.has(date)||!vacationIsWorkDay(date,workMap)||
+          periods.some(period=>date>=period.start&&date<=period.end))return null;
+        dates.add(date);
+        const isAP=side===apSide&&(before?n===1:n===count);
+        extras.push({date,type:isAP?"AP":"DF",period:periodIndex});
+      }
+    }
+    const intervals=periods.map((p,index)=>{
+      let start=breakContext.indexes.get(p.start)-counts[index*2];
+      let end=breakContext.indexes.get(p.end)+counts[index*2+1];
+      while(start>0&&!breakContext.workDays[start-1])start--;
+      while(end<breakContext.keys.length-1&&!breakContext.workDays[end+1])end++;
+      return {start,end};
+    }).sort((x,y)=>x.start-y.start);
+    const merged=[];
+    intervals.forEach(range=>{
+      const last=merged[merged.length-1];
+      if(last&&range.start<=last.end+1)last.end=Math.max(last.end,range.end);
+      else merged.push({...range});
+    });
+    let totalRestDays=0,longestBreakDays=0,longestBreak=null;
+    merged.forEach(range=>{
+      const days=range.end-range.start+1;totalRestDays+=days;
+      if(days>longestBreakDays){longestBreakDays=days;longestBreak={start:breakContext.keys[range.start],end:breakContext.keys[range.end],days};}
+    });
+    return {extras,metrics:{totalRestDays,longestBreakDays,longestBreak:longestBreak||{start:null,end:null,days:0}}};
+  }
   function vacationBestExtraPlan(year,semester,periods,apUsed,holidays,workMap,breakContext,format){
     const sideCount=periods.length*2,maxExtras=apUsed?3:2,minExtras=apUsed?1:0;
     let best=null;
@@ -1577,22 +1613,9 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
       function visit(side,remaining){
         if(side===sideCount){
           if(remaining!==0)return;
-          const dfAlloc=periods.map(()=>0),dfBefore=periods.map(()=>0);
-          let apChoice=null;
-          for(let s=0;s<sideCount;s++){
-            const period=Math.floor(s/2),isBefore=s%2===0;
-            let dfCount=counts[s];
-            if(apUsed&&!apChoice&&counts[s]>0){
-              apChoice={period,side:isBefore?"before":"after"};
-              dfCount--;
-            }
-            dfAlloc[period]+=dfCount;
-            if(isBefore)dfBefore[period]+=dfCount;
-          }
-          const extras=vacationAttachExtras(periods,dfAlloc,dfBefore,apChoice,holidays,workMap);
-          if(!extras||extras.length!==total)return;
-          const plan={year,semester,periods,extras,apUsed,format};
-          plan.metrics=vacationBreakMetrics(plan,breakContext);
+          const evaluated=vacationEvaluateExtraCounts(periods,counts,apUsed,holidays,workMap,breakContext);
+          if(!evaluated||evaluated.extras.length!==total)return;
+          const plan={year,semester,periods,extras:evaluated.extras,apUsed,format,metrics:evaluated.metrics};
           if(!best||plan.metrics.totalRestDays>best.metrics.totalRestDays||
             (plan.metrics.totalRestDays===best.metrics.totalRestDays&&plan.metrics.longestBreakDays>best.metrics.longestBreakDays))best=plan;
           return;
