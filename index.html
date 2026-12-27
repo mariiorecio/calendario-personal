@@ -1498,21 +1498,19 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     return {keys,workDays,indexes};
   }
   function vacationBreakMetrics(plan,context){
-    const leave=new Set();
-    plan.periods.forEach(p=>{
-      const start=context.indexes.get(p.start),end=context.indexes.get(p.end);
-      if(start===undefined||end===undefined)return;
-      for(let i=start;i<=end;i++)leave.add(i);
-    });
-    plan.extras.forEach(x=>{const index=context.indexes.get(x.date);if(index!==undefined)leave.add(index);});
-    // Cada periodo es un tramo continuo de vacaciones. Solo hay que extender sus extremos
-    // por días libres o extras contiguos; así se evita recorrer todo el semestre por candidato.
-    const intervals=plan.periods.map(p=>{
+    // Cada periodo y sus DF/AP forman un tramo continuo. Se extiende por los días libres
+    // colindantes y luego se unen los tramos que se toquen.
+    const intervals=plan.periods.map((p,periodIndex)=>{
       let start=context.indexes.get(p.start),end=context.indexes.get(p.end);
-      while(start>0&&(!context.workDays[start-1]||leave.has(start-1)))start--;
-      while(end<context.keys.length-1&&(!context.workDays[end+1]||leave.has(end+1)))end++;
+      plan.extras.forEach(extra=>{
+        if(extra.period!==periodIndex)return;
+        const index=context.indexes.get(extra.date);
+        if(index!==undefined){start=Math.min(start,index);end=Math.max(end,index);}
+      });
+      while(start>0&&!context.workDays[start-1])start--;
+      while(end<context.keys.length-1&&!context.workDays[end+1])end++;
       return {start,end};
-    }).sort((a,b)=>a.start-b.start);
+    }).sort((x,y)=>x.start-y.start);
     const merged=[];
     intervals.forEach(range=>{
       const last=merged[merged.length-1];
@@ -1523,10 +1521,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     merged.forEach(range=>{
       const days=range.end-range.start+1;
       totalRestDays+=days;
-      if(days>longestBreakDays){
-        longestBreakDays=days;
-        longestBreak={start:context.keys[range.start],end:context.keys[range.end],days};
-      }
+      if(days>longestBreakDays){longestBreakDays=days;longestBreak={start:context.keys[range.start],end:context.keys[range.end],days};}
     });
     return {totalRestDays,longestBreakDays,longestBreak:longestBreak||{start:null,end:null,days:0}};
   }
@@ -1554,13 +1549,11 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     return plan.periods.map(p=>p.start+"/"+p.end).join("|")+"|"+plan.extras.map(x=>x.type+x.date).sort().join("|");
   }
   function vacationAddPlan(list,plan,breakContext){
-    const key=vacationPlanKey(plan);
-    if(list._keys.has(key))return;
     const metrics=vacationBreakMetrics(plan,breakContext);
     if(!metrics.totalRestDays)return;
     plan.metrics=metrics;
     plan.score=metrics.totalRestDays;
-    plan.key=key;
+    plan.key=plan.periods.map(p=>p.start+"/"+p.end).join("|")+"|"+plan.extras.map(x=>x.type+x.date).join("|");
     if(list.length>=48){
       const last=list[list.length-1];
       if(metrics.totalRestDays<last.metrics.totalRestDays||
@@ -1573,8 +1566,8 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
         (current.metrics.totalRestDays===metrics.totalRestDays&&current.metrics.longestBreakDays>=metrics.longestBreakDays))low=mid+1;
       else high=mid;
     }
-    list.splice(low,0,plan);list._keys.add(key);
-    if(list.length>48){const removed=list.pop();list._keys.delete(removed.key);}
+    list.splice(low,0,plan);
+    if(list.length>48)list.pop();
   }
   function vacationGenerateSemester(year,semester,holidays,blocked,workMap){
     const bounds=vacationSemesterBounds(year,semester),period15=[],period8=[],period7=[];
@@ -1584,7 +1577,6 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
       const p7=vacationBuildPeriod(d,7,bounds.end,holidays,blocked);if(p7)period7.push(p7);
     }
     const withoutAP15=[],withAP15=[],withoutAPSplit=[],withAPSplit=[];
-    [withoutAP15,withAP15,withoutAPSplit,withAPSplit].forEach(list=>list._keys=new Set());
     const breakContext=vacationBreakContext(year,semester,workMap);
     // Se evalúan todos los inicios posibles; el límite de resultados se aplica después de puntuar cada plan completo.
     period15.forEach(p=>{
