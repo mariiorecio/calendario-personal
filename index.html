@@ -330,7 +330,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
   <div class="panel work-section">
     <div class="work-page-head" style="margin-bottom:8px">
       <div><h2>Buscar las mejores combinaciones</h2><p class="sub" style="font-size:12px">Se comparan vacaciones de 15 días o periodos fraccionados de 8 + 7, con hasta dos DF por semestre y un único asunto propio vinculable en todo el año.</p></div>
-      <button id="runVacationOptimizer" class="btn" type="button">Analizar vacaciones</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="resetVacationOptimizer" class="btn secondary" type="button">Reiniciar</button><button id="runVacationOptimizer" class="btn" type="button">Analizar vacaciones</button></div>
     </div>
     <div id="vacationStatus" class="work-notice">Selecciona el año y pulsa «Analizar vacaciones». Primero se comprobará que el calendario laboral esté preparado.</div>
     <div id="vacationResults" class="vacation-results"></div>
@@ -1599,6 +1599,10 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     const dfUsed=plan.extras.filter(x=>x.type==="DF").length;
     return '<div class="vacation-semester"><h3>'+ (plan.semester===1?"Primer semestre":"Segundo semestre") +'</h3>'+periods+'<p><strong>Descanso consecutivo máximo:</strong> '+plan.breakInfo.days+' días ('+breakText+')</p><div class="vacation-days">'+extras+status+'</div><p>Formato: '+plan.format+'. DF vinculadas: '+dfUsed+' de 2; las restantes quedan disponibles para disfrutarlas sueltas. '+(plan.apUsed?"Se utiliza aquí el asunto propio vinculable.":"Se reserva el asunto propio vinculable.")+'</p></div>';
   }
+  function vacationResetOptimizer(message){
+    $("vacationResults").innerHTML="";
+    $("vacationStatus").textContent=message||"Selecciona el año y pulsa «Analizar vacaciones». Primero se comprobará que el calendario laboral esté preparado.";
+  }
   function vacationRunOptimizer(){
     const year=Number($("vacationYear").value);
     $("vacationResults").innerHTML="";
@@ -1653,13 +1657,16 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     $("vacationSection").classList.add("active");$("agendaSection").classList.remove("active");$("workSection").classList.remove("active");
     $("vacationYear").value=String(workPlanningYear);$("workPlanningYear").value=String(workPlanningYear);
     await loadWorkDashboard();
-    if(workWeekAssignments.length&&workDailyRecords.length)vacationRunOptimizer();
+    $("vacationYear").value=String(workPlanningYear);
+    vacationResetOptimizer();
   });
   $("vacationYear").addEventListener("change",async e=>{
     workPlanningYear=Number(e.target.value);$("workPlanningYear").value=String(workPlanningYear);
-    await loadWorkDashboard();vacationRunOptimizer();
+    await loadWorkDashboard();
+    vacationResetOptimizer("Has cambiado al año "+workPlanningYear+". Pulsa «Analizar vacaciones» cuando quieras calcular las propuestas.");
   });
   $("runVacationOptimizer").addEventListener("click",vacationRunOptimizer);
+  $("resetVacationOptimizer").addEventListener("click",()=>vacationResetOptimizer());
   $("agendaTab").addEventListener("click",()=>{$("vacationTab").classList.remove("active");$("vacationSection").classList.remove("active");});
   $("workTab").addEventListener("click",()=>{$("vacationTab").classList.remove("active");$("vacationSection").classList.remove("active");});
 
