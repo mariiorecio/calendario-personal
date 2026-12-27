@@ -1569,6 +1569,61 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     list.splice(low,0,plan);
     if(list.length>48)list.pop();
   }
+  function vacationPeriodPotential(period,context,holidays,workMap){
+    const start=context.indexes.get(period.start),end=context.indexes.get(period.end);
+    let baseStart=start,baseEnd=end;
+    while(baseStart>0&&!context.workDays[baseStart-1])baseStart--;
+    while(baseEnd<context.keys.length-1&&!context.workDays[baseEnd+1])baseEnd++;
+    const baseLength=baseEnd-baseStart+1,beforeGain=[0],afterGain=[0];
+    for(let count=1;count<=3;count++){
+      let beforeValid=true,afterValid=true;
+      for(let n=1;n<=count;n++){
+        const beforeDate=vacationAddDays(period.start,-n),afterDate=vacationAddDays(period.end,n);
+        if(holidays.has(beforeDate)||!vacationIsWorkDay(beforeDate,workMap))beforeValid=false;
+        if(holidays.has(afterDate)||!vacationIsWorkDay(afterDate,workMap))afterValid=false;
+      }
+      if(beforeValid){
+        let nextStart=start-count;while(nextStart>0&&!context.workDays[nextStart-1])nextStart--;
+        beforeGain[count]=baseEnd-nextStart+1-baseLength;
+      }else beforeGain[count]=-Infinity;
+      if(afterValid){
+        let nextEnd=end+count;while(nextEnd<context.keys.length-1&&!context.workDays[nextEnd+1])nextEnd++;
+        afterGain[count]=nextEnd-baseStart+1-baseLength;
+      }else afterGain[count]=-Infinity;
+    }
+    return {baseStart,baseEnd,baseLength,beforeGain,afterGain};
+  }
+  function vacationPeriodMaxGain(potential,budget){
+    let best=0;
+    for(let before=0;before<=budget;before++)for(let after=0;after<=budget-before;after++){
+      const a=potential.beforeGain[before],b=potential.afterGain[after];
+      if(Number.isFinite(a)&&Number.isFinite(b))best=Math.max(best,a+b);
+    }
+    return best;
+  }
+  function vacationCanImproveByPotential(list,potentials,baseMetrics,maxExtras){
+    if(list.length<48)return true;
+    const gains=potentials.map(p=>Array.from({length:maxExtras+1},(_,n)=>vacationPeriodMaxGain(p,n)));
+    let maxTotalGain=0;
+    for(let first=0;first<=maxExtras;first++){
+      for(let second=0;second<=maxExtras-first;second++){
+        const gain=(gains[0]?.[first]||0)+(gains[1]?.[second]||0);
+        maxTotalGain=Math.max(maxTotalGain,gain);
+      }
+    }
+    const upperTotal=baseMetrics.totalRestDays+maxTotalGain;
+    let upperLongest=upperTotal;
+    if(baseMetrics.intervals.length>1){
+      const gap=baseMetrics.intervals[1].start-baseMetrics.intervals[0].end-1;
+      if(gap>maxExtras)upperLongest=Math.max(
+        potentials[0].baseLength+gains[0][maxExtras],
+        potentials[1].baseLength+gains[1][maxExtras]
+      );
+    }
+    const last=list[list.length-1];
+    return upperTotal>last.metrics.totalRestDays||
+      (upperTotal===last.metrics.totalRestDays&&upperLongest>last.metrics.longestBreakDays);
+  }
   function vacationEvaluateExtraCounts(periods,counts,apUsed,holidays,workMap,breakContext){
     let apSide=-1;
     if(apUsed){apSide=counts.findIndex(count=>count>0);if(apSide<0)return null;}
@@ -1636,21 +1691,32 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     const withoutAP15=[],withAP15=[],withoutAPSplit=[],withAPSplit=[];
     const breakContext=vacationBreakContext(year,semester,workMap);
     period15.forEach(p=>{
-      const periods=[p];
-      const withoutAPPlan=vacationBestExtraPlan(year,semester,periods,false,holidays,workMap,breakContext,"15 días seguidos");
-      const withAPPlan=vacationBestExtraPlan(year,semester,periods,true,holidays,workMap,breakContext,"15 días seguidos");
-      if(withoutAPPlan)vacationAddPlan(withoutAP15,withoutAPPlan,breakContext);
-      if(withAPPlan)vacationAddPlan(withAP15,withAPPlan,breakContext);
+      const periods=[p],baseMetrics=vacationBreakMetrics({periods,extras:[]},breakContext);
+      const potential=vacationPeriodPotential(p,breakContext,holidays,workMap);
+      if(vacationCanImproveByPotential(withoutAP15,[potential],baseMetrics,2)){
+        const withoutAPPlan=vacationBestExtraPlan(year,semester,periods,false,holidays,workMap,breakContext,"15 días seguidos");
+        if(withoutAPPlan)vacationAddPlan(withoutAP15,withoutAPPlan,breakContext);
+      }
+      if(vacationCanImproveByPotential(withAP15,[potential],baseMetrics,3)){
+        const withAPPlan=vacationBestExtraPlan(year,semester,periods,true,holidays,workMap,breakContext,"15 días seguidos");
+        if(withAPPlan)vacationAddPlan(withAP15,withAPPlan,breakContext);
+      }
     });
     // Se prueban todas las parejas 8+7. Para cada pareja se optimiza la colocación
     // de hasta dos DF y, por separado, del AP vinculable.
     period8.forEach(p8=>period7.forEach(p7=>{
       if(!(vacationAddDays(p8.end,1)<p7.start||vacationAddDays(p7.end,1)<p8.start))return;
       const periods=[p8,p7].sort((a,b)=>a.start.localeCompare(b.start));
-      const withoutAPPlan=vacationBestExtraPlan(year,semester,periods,false,holidays,workMap,breakContext,"Fraccionadas 8 + 7");
-      const withAPPlan=vacationBestExtraPlan(year,semester,periods,true,holidays,workMap,breakContext,"Fraccionadas 8 + 7");
-      if(withoutAPPlan)vacationAddPlan(withoutAPSplit,withoutAPPlan,breakContext);
-      if(withAPPlan)vacationAddPlan(withAPSplit,withAPPlan,breakContext);
+      const baseMetrics=vacationBreakMetrics({periods,extras:[]},breakContext);
+      const potentials=periods.map(p=>vacationPeriodPotential(p,breakContext,holidays,workMap));
+      if(vacationCanImproveByPotential(withoutAPSplit,potentials,baseMetrics,2)){
+        const withoutAPPlan=vacationBestExtraPlan(year,semester,periods,false,holidays,workMap,breakContext,"Fraccionadas 8 + 7");
+        if(withoutAPPlan)vacationAddPlan(withoutAPSplit,withoutAPPlan,breakContext);
+      }
+      if(vacationCanImproveByPotential(withAPSplit,potentials,baseMetrics,3)){
+        const withAPPlan=vacationBestExtraPlan(year,semester,periods,true,holidays,workMap,breakContext,"Fraccionadas 8 + 7");
+        if(withAPPlan)vacationAddPlan(withAPSplit,withAPPlan,breakContext);
+      }
     }));
     return {withoutAP:[...withoutAP15,...withoutAPSplit],withAP:[...withAP15,...withAPSplit],periodCounts:{15:period15.length,8:period8.length,7:period7.length}};
   }
