@@ -1603,8 +1603,8 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
       const p8=vacationBuildPeriod(d,8,bounds.end,holidays,blocked);if(p8)period8.push(p8);
       const p7=vacationBuildPeriod(d,7,bounds.end,holidays,blocked);if(p7)period7.push(p7);
     }
-    const withoutAP=[],withAP=[];
-    withoutAP._keys=new Set();withAP._keys=new Set();
+    const withoutAP15=[],withAP15=[],withoutAPSplit=[],withAPSplit=[];
+    [withoutAP15,withAP15,withoutAPSplit,withAPSplit].forEach(list=>list._keys=new Set());
     const breakContext=vacationBreakContext(year,semester,workMap);
     // Se evalúan todos los inicios posibles; el límite de resultados se aplica después de puntuar cada plan completo.
     period15.forEach(p=>{
@@ -1614,7 +1614,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
           [null,{period:0,side:"before"},{period:0,side:"after"}].forEach(ap=>{
             const extras=vacationAttachExtras([p],alloc,beforeAlloc,ap,holidays,workMap);if(!extras)return;
             const plan={year,semester,periods:[p],extras,apUsed:!!ap,format:"15 días seguidos"};
-            vacationAddPlan(ap?withAP:withoutAP,plan,breakContext);
+            vacationAddPlan(ap?withAP15:withoutAP15,plan,breakContext);
           });
         }
       }
@@ -1634,14 +1634,14 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
               apChoices.forEach(ap=>{
                 const extras=vacationAttachExtras(periods,dfAlloc,beforeAlloc,ap,holidays,workMap);if(!extras)return;
                 const plan={year,semester,periods,extras,apUsed:!!ap,format:"Fraccionadas 8 + 7"};
-                vacationAddPlan(ap?withAP:withoutAP,plan,breakContext);
+                vacationAddPlan(ap?withAPSplit:withoutAPSplit,plan,breakContext);
               });
             }
           }
         }
       }
     }));
-    return {withoutAP,withAP,periodCounts:{15:period15.length,8:period8.length,7:period7.length}};
+    return {withoutAP:[...withoutAP15,...withoutAPSplit],withAP:[...withAP15,...withAPSplit],periodCounts:{15:period15.length,8:period8.length,7:period7.length}};
   }
   function vacationRenderPlan(plan){
     const periods=plan.periods.map((p,i)=>'<p><strong>Periodo '+(i+1)+':</strong> '+vacationRangeText(p.start,p.end)+' · '+p.consumed.length+' días consumidos</p>').join("");
@@ -1713,7 +1713,12 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     });
     const rankSemester=(a,b)=>b.metrics.totalRestDays-a.metrics.totalRestDays||b.metrics.longestBreakDays-a.metrics.longestBreakDays||a.key.localeCompare(b.key);
     firstItems.sort(rankSemester);secondItems.sort(rankSemester);
-    vacationResultsData={1:firstItems.slice(0,36),2:secondItems.slice(0,36)};
+    const chooseBalanced=items=>{
+      const together=items.filter(plan=>plan.periods.length===1).slice(0,18);
+      const split=items.filter(plan=>plan.periods.length===2).slice(0,18);
+      return [...together,...split].sort(rankSemester);
+    };
+    vacationResultsData={1:chooseBalanced(firstItems),2:chooseBalanced(secondItems)};
     if(!firstItems.length||!secondItems.length){
       $("vacationStatus").textContent="No se han encontrado combinaciones válidas con los datos actuales. Revisa que el calendario anual esté completo y que las semanas 5A/5B estén identificadas.";
       $("vacationSemester1Results").innerHTML='<div class="vacation-filter-empty">No hay propuestas válidas para este semestre.</div>';
