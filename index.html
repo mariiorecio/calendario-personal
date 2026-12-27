@@ -1505,24 +1505,49 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
       for(let i=start;i<=end;i++)leave.add(i);
     });
     plan.extras.forEach(x=>{const index=context.indexes.get(x.date);if(index!==undefined)leave.add(index);});
-    let totalRestDays=0,longestBreakDays=0,longestBreak=null,runStart=-1,runLength=0,runHasLeave=false;
-    for(let i=0;i<context.keys.length;i++){
-      const isLeave=leave.has(i),free=!context.workDays[i]||isLeave;
-      if(free){
-        if(runStart<0){runStart=i;runLength=0;runHasLeave=false;}
-        runLength++;if(isLeave)runHasLeave=true;
-      }else{
-        if(runHasLeave){
-          totalRestDays+=runLength;
-          if(runLength>longestBreakDays){longestBreakDays=runLength;longestBreak={start:context.keys[runStart],end:context.keys[i-1],days:runLength};}
+    // Solo se recorren las ventanas alrededor de los periodos de vacaciones, no todo el semestre.
+    const ranges=plan.periods.map(p=>{
+      const start=context.indexes.get(p.start),end=context.indexes.get(p.end);
+      return {start:Math.max(0,start-14),end:Math.min(context.keys.length-1,end+14)};
+    }).sort((x,y)=>x.start-y.start);
+    const merged=[];
+    ranges.forEach(range=>{
+      const last=merged[merged.length-1];
+      if(last&&range.start<=last.end+1)last.end=Math.max(last.end,range.end);
+      else merged.push({...range});
+    });
+    // Si el descanso semanal continúa más allá de la ventana, se amplía hasta el primer día laborable.
+    merged.forEach(range=>{
+      while(range.start>0&&!context.workDays[range.start-1])range.start--;
+      while(range.end<context.keys.length-1&&!context.workDays[range.end+1])range.end++;
+    });
+    const expanded=[];
+    merged.forEach(range=>{
+      const last=expanded[expanded.length-1];
+      if(last&&range.start<=last.end+1)last.end=Math.max(last.end,range.end);
+      else expanded.push({...range});
+    });
+    let totalRestDays=0,longestBreakDays=0,longestBreak=null;
+    expanded.forEach(range=>{
+      let runStart=-1,runLength=0,runHasLeave=false;
+      for(let i=range.start;i<=range.end;i++){
+        const isLeave=leave.has(i),free=!context.workDays[i]||isLeave;
+        if(free){
+          if(runStart<0){runStart=i;runLength=0;runHasLeave=false;}
+          runLength++;if(isLeave)runHasLeave=true;
+        }else{
+          if(runHasLeave){
+            totalRestDays+=runLength;
+            if(runLength>longestBreakDays){longestBreakDays=runLength;longestBreak={start:context.keys[runStart],end:context.keys[i-1],days:runLength};}
+          }
+          runStart=-1;runLength=0;runHasLeave=false;
         }
-        runStart=-1;runLength=0;runHasLeave=false;
       }
-    }
-    if(runHasLeave){
-      totalRestDays+=runLength;
-      if(runLength>longestBreakDays)longestBreak={start:context.keys[runStart],end:context.keys[context.keys.length-1],days:runLength},longestBreakDays=runLength;
-    }
+      if(runHasLeave){
+        totalRestDays+=runLength;
+        if(runLength>longestBreakDays){longestBreakDays=runLength;longestBreak={start:context.keys[runStart],end:context.keys[range.end],days:runLength};}
+      }
+    });
     return {totalRestDays,longestBreakDays,longestBreak:longestBreak||{start:null,end:null,days:0}};
   }
   function vacationAttachExtras(periods,dfAlloc,dfBefore,apChoice,holidays,workMap){
@@ -1681,12 +1706,14 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     }));
     annual.sort((a,b)=>b.totalRestDays-a.totalRestDays||b.longestBreakDays-a.longestBreakDays||a.key.localeCompare(b.key));
     const firstItems=[],secondItems=[],firstSeen=new Set(),secondSeen=new Set();
-    // Cada propuesta semestral que se muestra procede de al menos una combinación anual válida respecto al AP único.
+    // Se recogen las propuestas que aparecen en combinaciones anuales válidas; después se ordenan por el resultado propio de cada semestre.
     annual.forEach(item=>{
-      if(firstItems.length<36&&!firstSeen.has(item.first.key)){firstSeen.add(item.first.key);firstItems.push(item.first);}
-      if(secondItems.length<36&&!secondSeen.has(item.second.key)){secondSeen.add(item.second.key);secondItems.push(item.second);}
+      if(!firstSeen.has(item.first.key)){firstSeen.add(item.first.key);firstItems.push(item.first);}
+      if(!secondSeen.has(item.second.key)){secondSeen.add(item.second.key);secondItems.push(item.second);}
     });
-    vacationResultsData={1:firstItems,2:secondItems};
+    const rankSemester=(a,b)=>b.metrics.totalRestDays-a.metrics.totalRestDays||b.metrics.longestBreakDays-a.metrics.longestBreakDays||a.key.localeCompare(b.key);
+    firstItems.sort(rankSemester);secondItems.sort(rankSemester);
+    vacationResultsData={1:firstItems.slice(0,36),2:secondItems.slice(0,36)};
     if(!firstItems.length||!secondItems.length){
       $("vacationStatus").textContent="No se han encontrado combinaciones válidas con los datos actuales. Revisa que el calendario anual esté completo y que las semanas 5A/5B estén identificadas.";
       $("vacationSemester1Results").innerHTML='<div class="vacation-filter-empty">No hay propuestas válidas para este semestre.</div>';
