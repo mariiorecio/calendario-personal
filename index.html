@@ -1724,7 +1724,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
       const provisional=plan.periods.some(p=>p.provisional);
       const dfCount=plan.extras.filter(x=>x.type==="DF").length;
       return '<article class="panel vacation-result"><div class="vacation-result-head"><div class="vacation-result-title">Propuesta '+(index+1)+(provisional?' · sábado festivo por confirmar':'')+'</div><div class="vacation-score">'+plan.metrics.totalRestDays+' días de descanso</div></div>'+
-        '<div class="vacation-result-metrics">Bloque consecutivo más largo: '+plan.metrics.longestBreakDays+' días · '+(plan.periods.length===1?'15 días seguidos':'8 + 7 días')+'</div>'+
+        '<div class="vacation-result-metrics">Bloque consecutivo más largo: '+plan.metrics.longestBreakDays+' días · '+(plan.periods.length===1?'15 días seguidos':plan.periods.map(p=>p.consumed.length).join(' + ')+' días')+'</div>'+
         vacationRenderPlan(plan)+
         '<p class="vacation-resource-note">DF vinculadas: '+dfCount+' de 2 · '+(2-dfCount)+' DF disponibles. '+(plan.apUsed?'Se utiliza el AP vinculable de este semestre.':'El AP vinculable no se utiliza aquí.')+'</p></article>';
     }).join("");
