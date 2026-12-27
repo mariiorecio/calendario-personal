@@ -432,8 +432,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     if(!email){setNotice("authNotice","Escribe primero el correo electrónico de tu cuenta.","error");$("authEmail").focus();return;}
     setBusy(true);setNotice("authNotice","");
     try{
-      const redirectTo=window.location.origin+window.location.pathname;
-      const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo});
+      const {error}=await db.auth.resetPasswordForEmail(email);
       if(error)throw error;
       setNotice("authNotice","Si existe una cuenta con ese correo, recibirás un mensaje con un enlace para restablecer la contraseña. Revisa también Spam y Promociones.","");
     }catch(err){setNotice("authNotice",friendlyError(err),"error");}
@@ -1665,7 +1664,7 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
   $("workTab").addEventListener("click",()=>{$("vacationTab").classList.remove("active");$("vacationSection").classList.remove("active");});
 
   (async()=>{
-    showAuth("login");
+    showAuth(window.location.hash.includes("type=recovery")?"recovery":"login");
     try{
       const {data:{session},error}=await db.auth.getSession();
       if(error)throw error;
