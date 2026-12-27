@@ -1570,10 +1570,10 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
     if(list.length>48)list.pop();
   }
   function vacationBestExtraPlan(year,semester,periods,apUsed,holidays,workMap,breakContext,format){
-    const sideCount=periods.length*2,maxExtras=apUsed?3:2;
-    for(let total=maxExtras;total>=(apUsed?1:0);total--){
+    const sideCount=periods.length*2,maxExtras=apUsed?3:2,minExtras=apUsed?1:0;
+    let best=null;
+    for(let total=maxExtras;total>=minExtras;total--){
       const counts=Array(sideCount).fill(0);
-      let best=null;
       function visit(side,remaining){
         if(side===sideCount){
           if(remaining!==0)return;
@@ -1592,18 +1592,16 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
           const extras=vacationAttachExtras(periods,dfAlloc,dfBefore,apChoice,holidays,workMap);
           if(!extras||extras.length!==total)return;
           const plan={year,semester,periods,extras,apUsed,format};
-          const metrics=vacationBreakMetrics(plan,breakContext);
-          plan.metrics=metrics;
-          if(!best||metrics.totalRestDays>best.metrics.totalRestDays||
-            (metrics.totalRestDays===best.metrics.totalRestDays&&metrics.longestBreakDays>best.metrics.longestBreakDays))best=plan;
+          plan.metrics=vacationBreakMetrics(plan,breakContext);
+          if(!best||plan.metrics.totalRestDays>best.metrics.totalRestDays||
+            (plan.metrics.totalRestDays===best.metrics.totalRestDays&&plan.metrics.longestBreakDays>best.metrics.longestBreakDays))best=plan;
           return;
         }
         for(let n=0;n<=remaining;n++){counts[side]=n;visit(side+1,remaining-n);}
       }
       visit(0,total);
-      if(best)return best;
     }
-    return null;
+    return best;
   }
   function vacationGenerateSemester(year,semester,holidays,blocked,workMap){
     const bounds=vacationSemesterBounds(year,semester),period15=[],period8=[],period7=[];
