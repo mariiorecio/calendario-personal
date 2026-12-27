@@ -1505,47 +1505,27 @@ h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.045em;line-height:1.1;margin:
       for(let i=start;i<=end;i++)leave.add(i);
     });
     plan.extras.forEach(x=>{const index=context.indexes.get(x.date);if(index!==undefined)leave.add(index);});
-    // Solo se recorren las ventanas alrededor de los periodos de vacaciones, no todo el semestre.
-    const ranges=plan.periods.map(p=>{
-      const start=context.indexes.get(p.start),end=context.indexes.get(p.end);
-      return {start:Math.max(0,start-14),end:Math.min(context.keys.length-1,end+14)};
-    }).sort((x,y)=>x.start-y.start);
+    // Cada periodo es un tramo continuo de vacaciones. Solo hay que extender sus extremos
+    // por días libres o extras contiguos; así se evita recorrer todo el semestre por candidato.
+    const intervals=plan.periods.map(p=>{
+      let start=context.indexes.get(p.start),end=context.indexes.get(p.end);
+      while(start>0&&(!context.workDays[start-1]||leave.has(start-1)))start--;
+      while(end<context.keys.length-1&&(!context.workDays[end+1]||leave.has(end+1)))end++;
+      return {start,end};
+    }).sort((a,b)=>a.start-b.start);
     const merged=[];
-    ranges.forEach(range=>{
+    intervals.forEach(range=>{
       const last=merged[merged.length-1];
       if(last&&range.start<=last.end+1)last.end=Math.max(last.end,range.end);
       else merged.push({...range});
     });
-    // Si el descanso semanal continúa más allá de la ventana, se amplía hasta el primer día laborable.
-    merged.forEach(range=>{
-      while(range.start>0&&(!context.workDays[range.start-1]||leave.has(range.start-1)))range.start--;
-      while(range.end<context.keys.length-1&&(!context.workDays[range.end+1]||leave.has(range.end+1)))range.end++;
-    });
-    const expanded=[];
-    merged.forEach(range=>{
-      const last=expanded[expanded.length-1];
-      if(last&&range.start<=last.end+1)last.end=Math.max(last.end,range.end);
-      else expanded.push({...range});
-    });
     let totalRestDays=0,longestBreakDays=0,longestBreak=null;
-    expanded.forEach(range=>{
-      let runStart=-1,runLength=0,runHasLeave=false;
-      for(let i=range.start;i<=range.end;i++){
-        const isLeave=leave.has(i),free=!context.workDays[i]||isLeave;
-        if(free){
-          if(runStart<0){runStart=i;runLength=0;runHasLeave=false;}
-          runLength++;if(isLeave)runHasLeave=true;
-        }else{
-          if(runHasLeave){
-            totalRestDays+=runLength;
-            if(runLength>longestBreakDays){longestBreakDays=runLength;longestBreak={start:context.keys[runStart],end:context.keys[i-1],days:runLength};}
-          }
-          runStart=-1;runLength=0;runHasLeave=false;
-        }
-      }
-      if(runHasLeave){
-        totalRestDays+=runLength;
-        if(runLength>longestBreakDays){longestBreakDays=runLength;longestBreak={start:context.keys[runStart],end:context.keys[range.end],days:runLength};}
+    merged.forEach(range=>{
+      const days=range.end-range.start+1;
+      totalRestDays+=days;
+      if(days>longestBreakDays){
+        longestBreakDays=days;
+        longestBreak={start:context.keys[range.start],end:context.keys[range.end],days};
       }
     });
     return {totalRestDays,longestBreakDays,longestBreak:longestBreak||{start:null,end:null,days:0}};
